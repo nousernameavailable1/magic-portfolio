@@ -4,6 +4,7 @@ type RateLimitEntry = { count: number; resetAt: number };
 const submissions = new Map<string, RateLimitEntry>();
 const reactions = new Map<string, RateLimitEntry>();
 const notePasswords = new Map<string, RateLimitEntry>();
+const loginAttempts = new Map<string, RateLimitEntry>();
 const WINDOW_MS = 10 * 1000;
 const CLEANUP_THRESHOLD = 100;
 
@@ -48,4 +49,14 @@ export function isReactionRateLimited(forwardedFor: string | null) {
 
 export function isNotePasswordRateLimited(forwardedFor: string | null, slug: string) {
   return isRateLimited(notePasswords, forwardedFor, 5, 60 * 1000, slug);
+}
+
+// Single-process protection. Keep Next behind Caddy, which appends the actual
+// peer address to X-Forwarded-For. Never trust the caller-controlled first entry.
+// A global ceiling also bounds memory and attempts across rotating addresses.
+export function isLoginRateLimited(forwardedFor: string | null, scope: "admin" | "page") {
+  const windowMs = 15 * 60 * 1000;
+  if (isRateLimited(loginAttempts, null, 100, windowMs, `${scope}:global`)) return true;
+  const address = forwardedFor?.split(",").at(-1)?.trim() || "unknown";
+  return isRateLimited(loginAttempts, address, 10, windowMs, scope);
 }

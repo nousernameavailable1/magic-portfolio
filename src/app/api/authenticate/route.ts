@@ -4,10 +4,17 @@ import {
   isValidPagePassword,
   pageSessionCookie,
 } from "@/lib/page-auth";
+import { isLoginRateLimited } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
+  if (isLoginRateLimited(request.headers.get("x-forwarded-for"), "page")) {
+    return NextResponse.json(
+      { message: "Too many login attempts. Try again in 15 minutes." },
+      { status: 429, headers: { "Retry-After": "900", "Cache-Control": "no-store" } },
+    );
+  }
   const payload = (await request.json().catch(() => null)) as { password?: unknown } | null;
   const password = typeof payload?.password === "string" ? payload.password : "";
   const session = createPageSession();

@@ -19,7 +19,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  security:
+    name: Dependency security and login regression checks
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: node --test scripts/test-login-security.mjs
+
   build:
+    needs: security
     name: Build ${{ matrix.target.name }} (${{ matrix.platform.arch }})
     runs-on: ${{ matrix.platform.runner }}
     strategy:

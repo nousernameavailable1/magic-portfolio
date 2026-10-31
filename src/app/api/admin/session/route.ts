@@ -5,12 +5,19 @@ import {
   isValidAdminPassword,
   isValidAdminUsername,
 } from "@/lib/admin-auth";
+import { isLoginRateLimited } from "@/lib/rate-limit";
 import { clearVisitorCookie, getExistingVisitorId, removeVisitor } from "@/lib/visitor-analytics";
 import { type NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  if (isLoginRateLimited(request.headers.get("x-forwarded-for"), "admin")) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Try again in 15 minutes." },
+      { status: 429, headers: { "Retry-After": "900", "Cache-Control": "no-store" } },
+    );
+  }
   const payload = (await request.json().catch(() => null)) as {
     username?: unknown;
     password?: unknown;
