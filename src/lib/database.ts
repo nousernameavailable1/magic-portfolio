@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import { Pool } from "pg";
 
-const CURRENT_SCHEMA_VERSION = 13;
+const CURRENT_SCHEMA_VERSION = 16;
 
 declare global {
   var portfolioDatabasePool: Pool | undefined;
@@ -53,6 +53,7 @@ async function applyMigrations(pool: Pool) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('portfolio_schema_migrations'))");
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name TEXT PRIMARY KEY,
@@ -276,6 +277,54 @@ async function applyMigrations(pool: Pool) {
 
         CREATE INDEX IF NOT EXISTS random_messages_active_category_idx
           ON random_messages (active, category, id);
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "014_create_ride_reviews",
+      "ride_reviews",
+      `
+        CREATE TABLE IF NOT EXISTS ride_reviews (
+          receipt_id UUID PRIMARY KEY,
+          stars SMALLINT NOT NULL CHECK (stars BETWEEN 1 AND 5),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "015_moderate_ride_reviews",
+      "ride_reviews",
+      `
+        ALTER TABLE ride_reviews
+          ADD COLUMN id INTEGER GENERATED ALWAYS AS IDENTITY UNIQUE,
+          ADD COLUMN reviewer_name VARCHAR(80),
+          ADD COLUMN body VARCHAR(2000) NOT NULL DEFAULT '',
+          ADD COLUMN status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+          ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT FALSE,
+          ADD COLUMN admin_note VARCHAR(1000),
+          ADD COLUMN reviewed_at TIMESTAMPTZ,
+          ADD COLUMN published_at TIMESTAMPTZ;
+        UPDATE ride_reviews SET published_at = created_at WHERE status = 'approved';
+        ALTER TABLE ride_reviews ALTER COLUMN status SET DEFAULT 'pending';
+        CREATE INDEX ride_reviews_history_idx ON ride_reviews (status, pinned DESC, published_at DESC, id DESC);
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "016_create_uber_bypass_settings",
+      "uber_bypass_settings",
+      `
+        CREATE TABLE uber_bypass_settings (
+          id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+          suffix TEXT NOT NULL,
+          enabled BOOLEAN NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        INSERT INTO uber_bypass_settings (id, suffix, enabled) VALUES (TRUE, gen_random_uuid()::text, TRUE);
       `,
     );
 

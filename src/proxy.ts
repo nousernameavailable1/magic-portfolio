@@ -32,6 +32,7 @@ export const config = {
     "/projects/:path*",
     "/gallery",
     "/wall",
+    "/uber",
     "/jumpscare",
     "/rickroll",
     "/terminal",

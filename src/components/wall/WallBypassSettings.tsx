@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModerationBoard } from "@/lib/wall";
 import { Button, Input, Row, Text, useToast } from "@once-ui-system/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./wall.module.scss";
@@ -11,7 +12,8 @@ type BypassSettings = {
 
 type BypassAction = "save-suffix" | "toggle";
 
-export function WallBypassSettings() {
+export function WallBypassSettings({ board }: { board: ModerationBoard }) {
+  const endpoint = `/api/admin/${board}/bypass`;
   const [settings, setSettings] = useState<BypassSettings | null>(null);
   const [suffix, setSuffix] = useState("");
   const [hydrated, setHydrated] = useState(false);
@@ -24,7 +26,7 @@ export function WallBypassSettings() {
   const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/wall/bypass", { cache: "no-store" });
+      const response = await fetch(endpoint, { cache: "no-store" });
       const data = (await response.json()) as { settings?: BypassSettings; error?: string };
       if (!response.ok || !data.settings) throw new Error(data.error);
 
@@ -38,7 +40,7 @@ export function WallBypassSettings() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [endpoint]);
 
   useEffect(() => {
     setHydrated(true);
@@ -52,7 +54,7 @@ export function WallBypassSettings() {
   ) => {
     setSavingAction(action);
     try {
-      const response = await fetch("/api/admin/wall/bypass", {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(update),
@@ -95,7 +97,7 @@ export function WallBypassSettings() {
       <Input
         className={styles.bypassInput}
         aria-label="Bypass suffix"
-        id="wall-bypass-suffix"
+        id={`${board}-bypass-suffix`}
         placeholder="--bypass"
         value={suffix}
         maxLength={80}

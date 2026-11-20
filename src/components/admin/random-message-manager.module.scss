@@ -158,13 +158,8 @@
   color: inherit;
   font: inherit;
   font-size: var(--font-size-body-s);
-  outline: none;
   padding: 0.55rem 0;
   width: 100%;
-}
-
-.filters > input:focus {
-  border-color: var(--public-accent);
 }
 
 .filters > input::placeholder {

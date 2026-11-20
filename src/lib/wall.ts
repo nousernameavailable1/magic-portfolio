@@ -2,6 +2,7 @@ import { database } from "@/lib/database";
 
 export const WALL_STATUSES = ["pending", "approved", "rejected"] as const;
 export type WallStatus = (typeof WALL_STATUSES)[number];
+export type ModerationBoard = "wall" | "uber";
 export const DEFAULT_WALL_BYPASS_SETTINGS = {
   suffix: "--bypass",
   enabled: true,
@@ -25,6 +26,8 @@ export type WallSubmission = {
   reviewedAt: string | null;
   publishedAt: string | null;
 };
+
+export type RideReview = WallSubmission & { reviewerName: string | null; stars: number };
 
 type SubmissionRow = {
   id: string;
@@ -103,34 +106,50 @@ export function isValidWallBypassSuffix(value: string) {
   );
 }
 
-export async function getWallBypassSettings(): Promise<WallBypassSettings> {
+function bypassTable(board: ModerationBoard) {
+  return board === "uber" ? "uber_bypass_settings" : "wall_bypass_settings";
+}
+
+export async function getWallBypassSettings(
+  board: ModerationBoard = "wall",
+): Promise<WallBypassSettings> {
   const db = await database();
   const result = await db.query<{ suffix: string; enabled: boolean }>(
-    "SELECT suffix, enabled FROM wall_bypass_settings WHERE id = TRUE",
+    `SELECT suffix, enabled FROM ${bypassTable(board)} WHERE id = TRUE`,
   );
   const settings = result.rows[0];
-  return settings ?? DEFAULT_WALL_BYPASS_SETTINGS;
+  return settings ?? { ...DEFAULT_WALL_BYPASS_SETTINGS, enabled: board === "wall" };
 }
 
-export async function saveWallBypassSettings(settings: WallBypassSettings) {
-  const suffix = settings.suffix.trim();
-  if (!isValidWallBypassSuffix(suffix)) throw new Error("Invalid bypass suffix.");
+export async function saveWallBypassSettings(
+  settings: Partial<WallBypassSettings>,
+  board: ModerationBoard = "wall",
+) {
+  const suffix = settings.suffix?.trim();
+  if (suffix !== undefined && !isValidWallBypassSuffix(suffix))
+    throw new Error("Invalid bypass suffix.");
 
   const db = await database();
-  await db.query(
+  const result = await db.query<WallBypassSettings>(
     `
-      INSERT INTO wall_bypass_settings (id, suffix, enabled)
-      VALUES (TRUE, $1, $2)
+      INSERT INTO ${bypassTable(board)} AS settings (id, suffix, enabled)
+      VALUES (TRUE, COALESCE($1::text, $3), COALESCE($2::boolean, $4))
       ON CONFLICT (id) DO UPDATE
-      SET suffix = EXCLUDED.suffix, enabled = EXCLUDED.enabled, updated_at = NOW()
+      SET suffix = COALESCE($1, settings.suffix), enabled = COALESCE($2, settings.enabled), updated_at = NOW()
+      RETURNING suffix, enabled
     `,
-    [suffix, settings.enabled],
+    [
+      suffix ?? null,
+      settings.enabled ?? null,
+      DEFAULT_WALL_BYPASS_SETTINGS.suffix,
+      board === "wall",
+    ],
   );
-  return { suffix, enabled: settings.enabled };
+  return result.rows[0];
 }
 
-export async function prepareSubmission(body: string) {
-  const settings = await getWallBypassSettings();
+export async function prepareSubmission(body: string, board: ModerationBoard = "wall") {
+  const settings = await getWallBypassSettings(board);
   if (!settings.enabled || !body.toLowerCase().endsWith(settings.suffix.toLowerCase())) {
     return { body, publishImmediately: false };
   }
@@ -205,7 +224,36 @@ export async function toggleWallReaction(submissionId: number, visitorId: string
   }
 }
 
-export async function getModerationSubmissions(status?: WallStatus) {
+export const RIDE_REVIEWS_PER_PAGE = 20;
+
+export async function getRideReviews(
+  list: { page: number } | { status?: WallStatus },
+): Promise<RideReview[]> {
+  const publicHistory = "page" in list;
+  const db = await database();
+  const result = await db.query<SubmissionRow & { reviewer_name: string | null; stars: number }>(
+    `SELECT id, reviewer_name, stars, body, admin_note, status, pinned, created_at, reviewed_at, published_at
+     FROM ride_reviews WHERE ($1::text IS NULL OR status = $1)
+     ORDER BY ${publicHistory ? "pinned DESC, published_at DESC" : "created_at DESC"}, id DESC
+     LIMIT $2 OFFSET $3`,
+    [
+      publicHistory ? "approved" : (list.status ?? null),
+      publicHistory ? RIDE_REVIEWS_PER_PAGE : 200,
+      publicHistory ? (list.page - 1) * RIDE_REVIEWS_PER_PAGE : 0,
+    ],
+  );
+  return result.rows.map((row) => ({
+    ...mapSubmission(row),
+    reviewerName: row.reviewer_name,
+    stars: row.stars,
+  }));
+}
+
+export async function getModerationSubmissions(
+  status?: WallStatus,
+  board: ModerationBoard = "wall",
+) {
+  if (board === "uber") return getRideReviews({ status });
   const db = await database();
   const result = status
     ? await db.query<SubmissionRow>(
@@ -298,11 +346,12 @@ export async function updateSubmission(
   status: WallStatus,
   pinned: boolean,
   comment?: string | null,
+  board: ModerationBoard = "wall",
 ) {
   const db = await database();
   const result = await db.query<SubmissionRow>(
     `
-    UPDATE wall_submissions
+    UPDATE ${board === "uber" ? "ride_reviews" : "wall_submissions"}
     SET
       status = $2,
       pinned = CASE WHEN $2 = 'approved' THEN $3 ELSE FALSE END,
@@ -324,8 +373,11 @@ export async function updateSubmission(
   return result.rows[0] ? mapSubmission(result.rows[0]) : null;
 }
 
-export async function deleteSubmission(id: number) {
+export async function deleteSubmission(id: number, board: ModerationBoard = "wall") {
   const db = await database();
-  const result = await db.query("DELETE FROM wall_submissions WHERE id = $1", [id]);
+  const result = await db.query(
+    `DELETE FROM ${board === "uber" ? "ride_reviews" : "wall_submissions"} WHERE id = $1`,
+    [id],
+  );
   return result.rowCount === 1;
 }

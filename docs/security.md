@@ -4,6 +4,13 @@ The image workflow blocks builds when the complete npm dependency tree has a
 high or critical advisory. Dependabot checks npm, Actions and the website base
 image weekly. Updates still require review; an audit is not proof of safety.
 
+Sass's optional native watcher pulls in `picomatch`, which has no patched release
+for [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+as of November 18, 2026. The Sass-scoped npm override replaces that optional
+module with an empty package. Next.js handles stylesheet watching in this app.
+Use `--poll` with the standalone Sass CLI if running it in watch mode.
+For staged-file checks, run `npm run lint:staged` to use Biome directly.
+
 Admin and page-password logins allow 10 requests per address and 100 across all
 addresses per endpoint in 15 minutes, returning HTTP 429 with Retry-After.
 Limits apply before parsing credentials, include successful attempts, and reset

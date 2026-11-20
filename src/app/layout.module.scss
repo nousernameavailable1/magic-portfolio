@@ -45,7 +45,7 @@
     --brand-on-solid-strong: #10151d;
   }
   :global([data-theme="light"]) .siteBody:has([data-public-site]) { --public-accent: #3b6094; --brand-on-solid-strong: #fff; }
-  .siteBody:has([data-public-site]) :is(a, button, input, textarea):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 4px; }
+  .siteBody:has([data-public-site]) :is(a, button, input:is([type="checkbox"], [type="radio"], [type="file"])):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 4px; }
 // Admin uses the same muted blue palette as the public desktop pages.
 .siteBody:has([data-admin-site]) {
   --public-accent: #a3bce8;
@@ -70,7 +70,7 @@
 .siteBody:has([data-admin-site]) > .siteBackground,
 .siteBody:has([data-admin-site]) > .topSpacer { display: none; }
 .siteBody:has([data-admin-site]) .siteMain { padding: 0 !important; }
-.siteBody:has([data-admin-site]) :is(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 3px; }
+.siteBody:has([data-admin-site]) :is(a, button, select, input:is([type="checkbox"], [type="radio"], [type="file"])):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 3px; }
 
 // Responsive composition for the shared public design.
 

@@ -30,6 +30,7 @@ function revalidateAffectedPage(key: string) {
   if (key.startsWith("terminal.")) revalidatePath("/terminal");
   if (key.startsWith("statistics.")) revalidatePath("/statistics");
   if (key.startsWith("wall.")) revalidatePath("/wall");
+  if (key.startsWith("uber.")) revalidatePath("/uber");
   if (key.startsWith("access.")) revalidatePath("/access");
   if (key.startsWith("notFound.")) revalidatePath("/not-found");
   if (key.startsWith("projects.")) {

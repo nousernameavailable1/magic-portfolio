@@ -41,6 +41,7 @@ type PageFilter =
   | "terminal"
   | "statistics"
   | "wall"
+  | "uber"
   | "access"
   | "notFound"
   | "all";
@@ -55,6 +56,7 @@ const pageFilters: { value: PageFilter; label: string }[] = [
   { value: "terminal", label: "Terminal" },
   { value: "statistics", label: "Statistics" },
   { value: "wall", label: "Wall" },
+  { value: "uber", label: "Uber" },
   { value: "access", label: "Access" },
   { value: "notFound", label: "Not found" },
   { value: "all", label: "All pages" },

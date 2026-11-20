@@ -15,6 +15,7 @@ const descriptions: Record<string, string> = {
   "/notes": "Thoughts along the way",
   "/gallery": "Life through a different lens",
   "/wall": "Leave something behind",
+  "/uber": "Caught a lift? Leave a review",
   "/terminal": "Take the scenic route",
   "/statistics": "This site, by the numbers",
 };

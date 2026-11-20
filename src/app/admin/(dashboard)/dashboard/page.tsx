@@ -74,6 +74,9 @@ export default async function AdminDashboardPage() {
         <Link className={styles.quickLink} href="/admin/wall">
           Review the wall <span aria-hidden="true">↗</span>
         </Link>
+        <Link className={styles.quickLink} href="/admin/uber">
+          Review Uber submissions <span aria-hidden="true">↗</span>
+        </Link>
         <Link className={styles.quickLink} href="/admin/notes">
           Open your notebook <span aria-hidden="true">↗</span>
         </Link>

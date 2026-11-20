@@ -7,6 +7,26 @@
  * }
  */
 
+/* Text entry uses a neutral focus cue, separate from buttons and other controls. */
+:where(
+  textarea,
+  input:not([type]),
+  input:is([type="text"], [type="search"], [type="password"], [type="email"], [type="url"], [type="tel"], [type="number"])
+):not(:where(.overflow-hidden > .p-4 > [aria-invalid])):focus-visible {
+  outline: 1px solid var(--neutral-on-background-weak);
+  outline-offset: 1px;
+}
+
+/* Once UI clips the editor. Draw the cue on its rounded frame instead. */
+.overflow-hidden:has(> .p-4 > :is(input, textarea)[aria-invalid]:focus-visible) {
+  outline: 1px solid var(--neutral-on-background-weak);
+  outline-offset: -1px;
+}
+
+.overflow-hidden:has(> .p-4 > :is(input, textarea)[aria-invalid="true"]:focus-visible) {
+  outline-color: var(--danger-on-background-weak);
+}
+
 @media (max-width: 48rem) {
   :root {
     --mobile-gutter: clamp(1.25rem, 5vw, 2rem);

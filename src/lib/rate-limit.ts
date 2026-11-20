@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 type RateLimitEntry = { count: number; resetAt: number };
 const submissions = new Map<string, RateLimitEntry>();
 const reactions = new Map<string, RateLimitEntry>();
+const rideReviews = new Map<string, RateLimitEntry>();
 const notePasswords = new Map<string, RateLimitEntry>();
 const loginAttempts = new Map<string, RateLimitEntry>();
 const WINDOW_MS = 10 * 1000;
@@ -45,6 +46,11 @@ export function isSubmissionRateLimited(forwardedFor: string | null) {
 
 export function isReactionRateLimited(forwardedFor: string | null) {
   return isRateLimited(reactions, forwardedFor, 12);
+}
+
+export function isRideReviewRateLimited(forwardedFor: string | null) {
+  const address = forwardedFor?.split(",").at(-1)?.trim() || "unknown";
+  return isRateLimited(rideReviews, address, 5, 60_000);
 }
 
 export function isNotePasswordRateLimited(forwardedFor: string | null, slug: string) {

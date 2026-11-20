@@ -4,7 +4,7 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import adminStyles from "@/components/admin/admin.module.scss";
 import Link from "next/link";
 
-import type { WallStatus, WallSubmission } from "@/lib/wall";
+import type { ModerationBoard, RideReview, WallStatus, WallSubmission } from "@/lib/wall";
 import { person } from "@/resources";
 import { Avatar, Button, Column, Row, Text, Textarea, useToast } from "@once-ui-system/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,9 +25,13 @@ function formatDate(value: string) {
   );
 }
 
-export function WallModeration() {
+type ModerationItem = WallSubmission & Partial<Pick<RideReview, "stars" | "reviewerName">>;
+
+export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) {
+  const uber = board === "uber";
+  const endpoint = `/api/admin/${board}`;
   const [status, setStatus] = useState<WallStatus>("pending");
-  const [submissions, setSubmissions] = useState<WallSubmission[]>([]);
+  const [submissions, setSubmissions] = useState<ModerationItem[]>([]);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -37,28 +41,33 @@ export function WallModeration() {
   } | null>(null);
   const { addToast } = useToast();
   const addToastRef = useRef(addToast);
+  const requestNumber = useRef(0);
   addToastRef.current = addToast;
 
   const loadSubmissions = useCallback(
     async (nextStatus = status) => {
+      const currentRequest = ++requestNumber.current;
       setLoading(true);
+      setSubmissions([]);
       setLoadError(null);
       try {
-        const response = await fetch(`/api/admin/wall?status=${nextStatus}`, { cache: "no-store" });
-        const data = (await response.json()) as { submissions?: WallSubmission[]; error?: string };
+        const response = await fetch(`${endpoint}?status=${nextStatus}`, { cache: "no-store" });
+        const data = (await response.json()) as { submissions?: ModerationItem[]; error?: string };
+        if (currentRequest !== requestNumber.current) return;
         if (!response.ok) throw new Error(data.error);
         setSubmissions(data.submissions ?? []);
       } catch (error) {
+        if (currentRequest !== requestNumber.current) return;
         setLoadError(error instanceof Error ? error.message : "Could not load submissions.");
         addToastRef.current({
           variant: "danger",
           message: error instanceof Error ? error.message : "Could not load submissions.",
         });
       } finally {
-        setLoading(false);
+        if (currentRequest === requestNumber.current) setLoading(false);
       }
     },
-    [status],
+    [status, endpoint],
   );
 
   useEffect(() => {
@@ -73,7 +82,7 @@ export function WallModeration() {
   ) => {
     setBusyAction({ id: submission.id, action });
     try {
-      const response = await fetch("/api/admin/wall", {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -85,7 +94,11 @@ export function WallModeration() {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error);
-      setApprovalComments((current) => ({ ...current, [submission.id]: "" }));
+      setApprovalComments((current) => {
+        const next = { ...current };
+        delete next[submission.id];
+        return next;
+      });
       await loadSubmissions();
     } catch (error) {
       addToastRef.current({
@@ -100,7 +113,7 @@ export function WallModeration() {
   const togglePin = async (submission: WallSubmission) => {
     setBusyAction({ id: submission.id, action: "pin" });
     try {
-      const response = await fetch("/api/admin/wall", {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -125,7 +138,7 @@ export function WallModeration() {
   const remove = async (submission: WallSubmission) => {
     setBusyAction({ id: submission.id, action: "delete" });
     try {
-      const response = await fetch(`/api/admin/wall?id=${submission.id}`, { method: "DELETE" });
+      const response = await fetch(`${endpoint}?id=${submission.id}`, { method: "DELETE" });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error);
       await loadSubmissions();
@@ -170,11 +183,15 @@ export function WallModeration() {
     <Column className={styles.moderationPage} fillWidth gap="xl" paddingY="24">
       <AdminPageHeader
         eyebrow="Content / Community"
-        title="Wall moderation"
-        description="Keep the conversation thoughtful. Review messages and curate what appears on your wall."
+        title={uber ? "Uber moderation" : "Wall moderation"}
+        description={
+          uber
+            ? "Review passenger ratings, publish reviews, and reply as the driver."
+            : "Keep the conversation thoughtful. Review messages and curate what appears on your wall."
+        }
         actions={
-          <Link className={adminStyles.quickLink} href="/wall" target="_blank">
-            View wall <span aria-hidden="true">↗</span>
+          <Link className={adminStyles.quickLink} href={`/${board}`} target="_blank">
+            {uber ? "View reviews" : "View wall"} <span aria-hidden="true">↗</span>
           </Link>
         }
       />
@@ -184,6 +201,7 @@ export function WallModeration() {
             <Button
               key={item.value}
               aria-pressed={status === item.value}
+              disabled={busyAction !== null}
               variant={status === item.value ? "primary" : "secondary"}
               size="s"
               onClick={() => selectStatus(item.value)}
@@ -207,12 +225,12 @@ export function WallModeration() {
             Refresh
           </Button>
         </Row>
-        <WallBypassSettings />
+        <WallBypassSettings board={board} />
       </div>
 
       {loadError && (
         <div className={styles.moderationEmpty} role="alert">
-          <h2>Could not load the wall.</h2>
+          <h2>{uber ? "Could not load the reviews." : "Could not load the wall."}</h2>
           <p>{loadError}</p>
           <Button variant="secondary" onClick={() => void loadSubmissions()}>
             Try again
@@ -224,11 +242,15 @@ export function WallModeration() {
           <span className={styles.emptyMark} aria-hidden="true">
             ✓
           </span>
-          <h2>{status === "pending" ? "You’re all caught up." : `No ${status} messages.`}</h2>
+          <h2>
+            {status === "pending"
+              ? "You’re all caught up."
+              : `No ${status} ${uber ? "reviews" : "messages"}.`}
+          </h2>
           <p>
             {status === "pending"
               ? "New submissions will appear here, ready for your review."
-              : "Messages you move to this category will appear here."}
+              : `${uber ? "Reviews" : "Messages"} you move to this category will appear here.`}
           </p>
         </div>
       )}
@@ -237,7 +259,7 @@ export function WallModeration() {
           const busy = busyAction?.id === submission.id;
           const isBusy = (action: ModerationAction) =>
             busyAction?.id === submission.id && busyAction.action === action;
-          const approvalComment = approvalComments[submission.id] ?? "";
+          const approvalComment = approvalComments[submission.id] ?? submission.comment ?? "";
           return (
             <Column
               key={submission.id}
@@ -250,18 +272,27 @@ export function WallModeration() {
               radius="l"
             >
               <Column gap="8">
+                {uber && (
+                  <Text variant="label-strong-s">
+                    {submission.reviewerName || "Anonymous"} · {submission.stars}/5 stars
+                  </Text>
+                )}
                 <Text className={styles.message} variant="body-default-l">
-                  {submission.body}
+                  {submission.body || "Star rating only"}
                 </Text>
                 <Text variant="body-default-s" onBackground="neutral-weak">
                   Submitted {formatDate(submission.createdAt)}
                 </Text>
               </Column>
-              {status === "pending" && (
+              {(submission.status === "pending" || (uber && submission.status === "approved")) && (
                 <Column className={styles.commentComposer} gap="8">
                   <Textarea
                     id={`approval-comment-${submission.id}`}
-                    label="Comment for the published wall (optional)"
+                    label={
+                      uber
+                        ? "Public driver reply (optional)"
+                        : "Comment for the published wall (optional)"
+                    }
                     placeholder="Add a comment..."
                     value={approvalComment}
                     onChange={(event) =>
@@ -275,6 +306,17 @@ export function WallModeration() {
                     characterCount
                     resize="vertical"
                   />
+                  {uber && submission.status === "approved" && (
+                    <Button
+                      size="s"
+                      disabled={busy || approvalComment === (submission.comment ?? "")}
+                      onClick={() =>
+                        void changeStatus(submission, "approved", "approve", approvalComment)
+                      }
+                    >
+                      Save reply
+                    </Button>
+                  )}
                 </Column>
               )}
               {status === "approved" && submission.comment && (
@@ -356,13 +398,13 @@ export function WallModeration() {
                       Move to pending
                     </Button>
                   )}
-                  {submission.status === "approved" && (
+                  {!uber && submission.status === "approved" && (
                     <Text className={styles.moderationLikeCount} variant="label-default-s">
                       <span className={styles.heart}>♥</span>
                       <span className={styles.reactionCount}>{submission.reactionCount}</span>
                     </Text>
                   )}
-                  {submission.status === "approved" && (
+                  {!uber && submission.status === "approved" && (
                     <Button
                       size="s"
                       variant="secondary"

@@ -19,6 +19,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const sectionName =
     {
       "/admin/wall": "Wall moderation",
+      "/admin/uber": "Uber moderation",
       "/admin/notes": "Notes",
       "/admin/messages": "Random message pool",
       "/admin/fakemail": "Fakemail",
@@ -29,6 +30,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       "/admin/host": "Host",
     }[pathname] ?? "Admin";
   const overflowRouteSelected = [
+    "/admin/uber",
     "/admin/fakemail",
     "/admin/messages",
     "/admin/map",
@@ -136,6 +138,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               label: "Content",
               links: [
                 { href: "/admin/wall", label: "Wall moderation", icon: "mail" },
+                { href: "/admin/uber", label: "Uber moderation", icon: "mail" },
                 { href: "/admin/notes", label: "Notes", icon: "stickyNote" },
                 { href: "/admin/messages", label: "Messages", icon: "messages" },
                 { href: "/admin/text", label: "Site content", icon: "text" },
@@ -266,6 +269,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           >
             <Icon decorative name="server" size="m" />
             <span>Host</span>
+          </Link>
+          <Link
+            className={`${styles.mobileMenuLink} ${pathname === "/admin/uber" ? styles.mobileMenuLinkSelected : ""}`}
+            href="/admin/uber"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <Icon decorative name="mail" size="m" />
+            <span>Uber moderation</span>
           </Link>
           <Link className={styles.mobileMenuLink} href="/" onClick={() => setMobileMenuOpen(false)}>
             <Icon decorative name="home" size="m" />

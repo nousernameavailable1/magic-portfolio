@@ -6,7 +6,7 @@
   padding-bottom: 1rem;
   h2 { margin: 0; font-size: 1.3rem; font-weight: 550; letter-spacing: -0.035em; }
   button, input, select { font: inherit; }
-  button, a, input, select { &:focus-visible { outline: 2px solid var(--public-accent); outline-offset: 4px; } }
+  button, a, input[type="checkbox"], select { &:focus-visible { outline: 2px solid var(--public-accent); outline-offset: 4px; } }
   button { cursor: pointer; }
   button:disabled { cursor: wait; opacity: 0.5; }
 }

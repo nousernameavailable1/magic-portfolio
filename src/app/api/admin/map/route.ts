@@ -1,5 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
-import { getPublicRouteStates, updatePublicRouteSettings } from "@/lib/public-routes";
+import { getAdminRouteStates, updatePublicRouteSettings } from "@/lib/public-routes";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   if (!isAdmin(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   try {
-    return NextResponse.json({ routes: await getPublicRouteStates() });
+    return NextResponse.json({ routes: await getAdminRouteStates() });
   } catch {
     return NextResponse.json({ error: "Route settings are unavailable." }, { status: 503 });
   }
@@ -38,7 +38,7 @@ export async function PATCH(request: NextRequest) {
       locked: typeof payload.locked === "boolean" ? payload.locked : undefined,
       listed: typeof payload.listed === "boolean" ? payload.listed : undefined,
     });
-    return NextResponse.json({ routes: await getPublicRouteStates() });
+    return NextResponse.json({ routes: await getAdminRouteStates() });
   } catch {
     return NextResponse.json({ error: "Could not save the route settings." }, { status: 503 });
   }

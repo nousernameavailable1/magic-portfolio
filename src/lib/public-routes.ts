@@ -75,6 +75,7 @@ export const publicRoutes: PublicRoute[] = [
   },
   { path: "/gallery", label: "Gallery", lockedByDefault: false },
   { path: "/wall", label: "Wall", lockedByDefault: true },
+  { path: "/uber", label: "Rate your ride", lockedByDefault: false },
   { path: "/jumpscare", label: "Jumpscare", lockedByDefault: false },
   { path: "/rickroll", label: "Rickroll", lockedByDefault: false },
   { path: "/terminal", label: "Terminal", lockedByDefault: false },
@@ -114,6 +115,11 @@ export async function getPublicRouteStates(): Promise<PublicRouteState[]> {
   } catch {
     return publicRoutes.map((route) => ({ ...route, locked: route.lockedByDefault, listed: true }));
   }
+}
+
+export async function getAdminRouteStates() {
+  const routes = await getPublicRouteStates();
+  return routes.map((route) => (route.path === "/uber" ? { ...route, label: "Uber" } : route));
 }
 
 export async function isPublicRouteLocked(path: string) {

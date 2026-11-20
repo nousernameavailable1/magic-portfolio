@@ -8,16 +8,17 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "biome check src package.json next.config.mjs tsconfig.json",
+    "lint:staged": "biome check --write --staged --vcs-enabled=true --files-ignore-unknown=true --no-errors-on-unmatched",
     "format": "biome format --write src package.json next.config.mjs tsconfig.json",
     "biome-write": "biome format --write src package.json next.config.mjs tsconfig.json"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.1.0",
-    "@next/mdx": "^16.4.3",
+    "@next/mdx": "^16.4.6",
     "@once-ui-system/core": "latest",
     "classnames": "^2.5.1",
     "gray-matter": "^4.0.3",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "next-mdx-remote": "^6.0.0",
     "pg": "^8.23.0",
     "react": "^19.2.4",
@@ -32,12 +33,15 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.4",
     "@types/react-dom": "^19.2.3",
-    "lint-staged": "^16.1.5",
     "typescript": "^5.8.3",
     "tzdata": "^1.0.44"
   },
+  "overrides": {
+    "sass": {
+      "@parcel/watcher": "npm:@favware/skip-dependency@1.2.2"
+    }
+  },
   "allowScripts": {
-    "@biomejs/biome@1.9.4": true,
-    "@parcel/watcher@2.5.1": true
+    "@biomejs/biome@1.9.4": true
   }
 }
