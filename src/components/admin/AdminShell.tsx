@@ -20,9 +20,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     {
       "/admin/wall": "Wall moderation",
       "/admin/uber": "Uber moderation",
+      "/admin/uber/invoices": "Uber invoice settings",
       "/admin/notes": "Notes",
       "/admin/messages": "Random message pool",
       "/admin/fakemail": "Fakemail",
+      "/admin/invoices": "Invoices",
       "/admin/dashboard": "Dashboard",
       "/admin/text": "Site content",
       "/admin/map": "Site map",
@@ -31,7 +33,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }[pathname] ?? "Admin";
   const overflowRouteSelected = [
     "/admin/uber",
+    "/admin/uber/invoices",
     "/admin/fakemail",
+    "/admin/invoices",
     "/admin/messages",
     "/admin/map",
     "/admin/vpn",
@@ -148,6 +152,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               label: "Tools & access",
               links: [
                 { href: "/admin/fakemail", label: "Fakemail", icon: "email" },
+                { href: "/admin/invoices", label: "Invoices", icon: "document" },
                 { href: "/admin/map", label: "Site map", icon: "map" },
                 { href: "/admin/vpn", label: "VPN", icon: "openvpn" },
                 { href: "/admin/host", label: "Host", icon: "server" },
@@ -292,6 +297,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           >
             <Icon decorative name="email" size="m" />
             <span>Fakemail</span>
+          </Link>
+          <Link
+            aria-current={pathname === "/admin/invoices" ? "page" : undefined}
+            className={`${styles.mobileMenuLink} ${
+              pathname === "/admin/invoices" ? styles.mobileMenuLinkSelected : ""
+            }`}
+            href="/admin/invoices"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <Icon decorative name="document" size="m" />
+            <span>Invoices</span>
           </Link>
           <Link
             aria-current={pathname === "/admin/map" ? "page" : undefined}

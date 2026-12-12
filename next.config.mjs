@@ -8,6 +8,12 @@ const withMDX = mdx({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  serverExternalPackages: ["pdfkit"],
+  outputFileTracingIncludes: {
+    "/invoice/*/pdf": ["./src/resources/fonts/Geist-Regular.ttf"],
+    "/uber/invoice/*/pdf": ["./src/resources/fonts/Geist-Regular.ttf"],
+    "/api/admin/invoices/*/pdf": ["./src/resources/fonts/Geist-Regular.ttf"],
+  },
   async redirects() {
     return [
       {

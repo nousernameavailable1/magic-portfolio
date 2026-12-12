@@ -20,6 +20,7 @@
     "gray-matter": "^4.0.3",
     "next": "^16.4.6",
     "next-mdx-remote": "^6.0.0",
+    "pdfkit": "^0.20.0",
     "pg": "^8.23.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.3",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/node": "^20.17.30",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.4",
     "@types/react-dom": "^19.2.3",

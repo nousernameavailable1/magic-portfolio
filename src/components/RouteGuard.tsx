@@ -17,8 +17,8 @@ function isRouteEnabled(pathname: string) {
     return true;
   }
 
-  return ["/blog", "/notes", "/projects"].some(
-    (route) => pathname.startsWith(route) && routes[route as keyof typeof routes],
+  return ["/blog", "/notes", "/projects", "/invoice", "/uber"].some(
+    (route) => pathname.startsWith(`${route}/`) && routes[route as keyof typeof routes],
   );
 }
 

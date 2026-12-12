@@ -20,6 +20,7 @@ const routes: RoutesConfig = {
   "/gallery": true,
   "/wall": true,
   "/uber": true,
+  "/invoice": true,
   "/jumpscare": true,
   "/rickroll": true,
   "/terminal": true,

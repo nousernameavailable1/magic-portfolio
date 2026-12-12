@@ -152,9 +152,9 @@ export const siteTextDefinitions = [
   },
   {
     key: "uber.heading",
-    label: "Ride rating heading",
+    label: "Uber rating heading",
     description: "The question above the star rating on /uber.",
-    defaultValue: "How was your ride?",
+    defaultValue: "How was your Uber?",
     maxLength: 120,
     lines: 2,
   },

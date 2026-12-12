@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 export function generateMetadata() {
   return Meta.generate({
-    title: "Rate your ride",
+    title: "Rate your Uber",
     description: "Caught a lift with Talal? Leave your driver a star rating.",
     path: "/uber",
     baseURL,
@@ -84,7 +84,7 @@ export default async function RidePage({ searchParams }: PageProps<"/uber">) {
               reviews.length === 0 && (
                 <p className={wall.empty}>
                   {page === 1
-                    ? "Approved ride reviews will appear here."
+                    ? "Approved Uber reviews will appear here."
                     : "No reviews on this page."}
                 </p>
               )

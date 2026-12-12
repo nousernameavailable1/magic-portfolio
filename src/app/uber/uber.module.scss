@@ -124,6 +124,23 @@
 .thanks strong { font-size: 1.45rem; }
 .thanks span, .error { font-size: 0.95rem; line-height: 1.5; }
 .thanks span { display: block; margin: 0.35rem 0 0; }
+.invoiceLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+
+  a {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--wall-line);
+    border-radius: 0.4rem;
+    color: var(--wall-accent);
+    font-size: 0.85rem;
+    text-decoration: none;
+
+    &:hover { background: var(--brand-alpha-weak); }
+  }
+}
 .error { color: var(--danger-on-background-strong); }
 
 .field {

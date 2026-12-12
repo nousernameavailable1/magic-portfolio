@@ -390,6 +390,62 @@
 .moderationPage { gap: 1.5rem !important; padding-block: 0 !important; }
 .moderationToolbar { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; flex-wrap: wrap; padding-bottom: 1.25rem; border-bottom: 1px solid var(--neutral-alpha-medium); }
 .moderationToolbar .bypassSettings { padding: 0.5rem 0.75rem !important; border-radius: 0.45rem; background: var(--admin-panel); }
+
+.rideInvoiceSettings {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.5rem;
+  background: var(--admin-panel);
+}
+
+.rideInvoiceSwitch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  font-size: 0.9rem;
+  font-weight: 550;
+  cursor: pointer;
+
+  input {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    width: 2.1rem;
+    height: 1.2rem;
+    margin: 0;
+    padding: 0.13rem;
+    border: 1px solid var(--neutral-border-medium);
+    border-radius: 1rem;
+    background: var(--neutral-alpha-medium);
+    cursor: inherit;
+
+    &::before {
+      width: 0.8rem;
+      height: 0.8rem;
+      border-radius: 50%;
+      background: var(--neutral-on-background-strong);
+      content: "";
+    }
+
+    &:checked {
+      justify-content: flex-end;
+      border-color: var(--brand-border-medium);
+      background: var(--brand-alpha-medium);
+    }
+
+    &:disabled { opacity: 0.6; cursor: wait; }
+    &:focus-visible { outline: 2px solid var(--brand-on-background-strong); outline-offset: 2px; }
+  }
+}
+
+.rideInvoiceHint {
+  color: var(--neutral-on-background-weak);
+  font-size: 0.8rem;
+}
 .submissionCard { border-radius: 0.6rem !important; padding: 1.5rem !important; background: var(--admin-panel) !important; border-left: 2px solid var(--brand-border-medium) !important; }
 .submissionCard .message { font-size: 1.15rem; line-height: 1.75; }
 .submissionCard .moderationActions { border-top: 1px solid var(--neutral-alpha-medium); padding-top: 1rem; flex-wrap: wrap; }

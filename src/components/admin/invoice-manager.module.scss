@@ -1,0 +1,355 @@
+.manager,
+.panel,
+.editor,
+.editorFields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.panel {
+  padding: clamp(0.9rem, 2.5vw, 1.65rem);
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.75rem;
+  background: var(--admin-panel);
+}
+
+.panel > p,
+.panel > h2,
+.heading :is(h2, p),
+.publication :is(h3, p) {
+  margin: 0;
+}
+
+.panel > p,
+.heading p,
+.publication p {
+  color: var(--neutral-on-background-weak);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.heading,
+.publication,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+
+.heading,
+.publication {
+  justify-content: space-between;
+}
+
+.heading h2,
+.panel > h2 {
+  font-size: clamp(1.3rem, 3vw, 1.65rem);
+  overflow-wrap: anywhere;
+}
+
+.templateControl {
+  width: min(100%, 13rem);
+}
+
+.publication {
+  padding: 0.9rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.55rem;
+}
+
+.publication > div:first-child {
+  flex: 1 1 17rem;
+}
+
+.publication h3 {
+  margin-bottom: 0.3rem;
+  font-size: 1rem;
+}
+
+.recordStatus {
+  font-family: var(--font-code);
+}
+
+.overdue,
+.error,
+.manager .danger {
+  color: var(--danger-on-background-strong, #e77c6d);
+}
+
+.manager button,
+.button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  width: fit-content;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.45rem;
+  background: var(--neutral-alpha-weak);
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.manager :is(button, .button):hover {
+  background: var(--neutral-alpha-medium);
+}
+
+.manager button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.manager .primary {
+  border-color: var(--brand-border-medium);
+  background: var(--brand-alpha-weak);
+  color: var(--public-accent);
+}
+
+.manager .primary:hover {
+  background: var(--brand-alpha-medium);
+}
+
+.manager .back,
+.manager .invoiceLink {
+  min-height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--public-accent);
+  text-align: left;
+}
+
+.manager .back:hover,
+.manager .invoiceLink:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.manager :is(label, legend) {
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.manager label {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.manager :is(input:not([type="checkbox"]), select, textarea) {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.45rem;
+  background: var(--neutral-alpha-weak);
+  color: var(--neutral-on-background-strong);
+  font: inherit;
+  font-weight: 400;
+  color-scheme: light dark;
+}
+
+:global([data-theme="dark"]) .manager :is(input, select, textarea) {
+  color-scheme: dark;
+}
+
+:global([data-theme="light"]) .manager :is(input, select, textarea) {
+  color-scheme: light;
+}
+
+.manager :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--public-accent);
+  outline-offset: 2px;
+}
+
+.filters,
+.fieldGrid,
+.lineItem {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.filters {
+  grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr));
+}
+
+.fieldGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wideField {
+  grid-column: 1 / -1;
+}
+
+.templateSender {
+  align-self: center;
+  font-size: 0.8rem;
+
+  p { margin: 0.35rem 0 0; }
+}
+
+.lineItem {
+  grid-template-columns: minmax(0, 3fr) minmax(5rem, 1fr) minmax(6rem, 1.5fr) auto;
+}
+
+.lineItemDescription { min-width: 0; }
+
+.lineItemActions {
+  display: flex;
+  align-self: end;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  min-height: 2.4rem;
+}
+
+.manager .lineItemToggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lineItem + .lineItem {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--neutral-alpha-medium);
+}
+
+.editorFields {
+  margin: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.55rem;
+}
+
+.editorFields legend {
+  padding: 0 0.35rem;
+}
+
+.panel .fieldHint {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+}
+
+.ratingDiscounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ratingDiscount {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0.75rem 0.75rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.45rem;
+}
+
+.panel .fiveStarDiscount {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--brand-border-medium);
+  border-radius: 0.45rem;
+  background: var(--brand-alpha-weak);
+  color: var(--neutral-on-background-strong);
+}
+
+.previewControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 0.9rem;
+}
+
+.previewControls label { min-width: min(8.5rem, 100%); }
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tracker {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.tracker :is(th, td) {
+  padding: 0.7rem 0.55rem;
+  border-bottom: 1px solid var(--neutral-alpha-medium);
+  text-align: left;
+}
+
+.tracker :is(th, td):last-child {
+  text-align: right;
+}
+
+.tracker :is(th, td):not(:first-child) {
+  white-space: nowrap;
+}
+
+.tracker th:first-child {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
+}
+
+.tracker thead th,
+.tracker small {
+  color: var(--neutral-on-background-weak);
+}
+
+.tracker small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+
+.tracker .overdue {
+  color: var(--danger-on-background-strong, #e77c6d);
+}
+
+.manager .error,
+.manager .notice {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--neutral-alpha-medium);
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.notice {
+  color: var(--public-accent);
+}
+
+@media (max-width: 40rem) {
+  .ratingDiscounts { grid-template-columns: 1fr; }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .lineItem {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lineItemDescription,
+  .lineItemActions {
+    grid-column: 1 / -1;
+  }
+}

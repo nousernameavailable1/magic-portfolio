@@ -190,9 +190,16 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
             : "Keep the conversation thoughtful. Review messages and curate what appears on your wall."
         }
         actions={
-          <Link className={adminStyles.quickLink} href={`/${board}`} target="_blank">
-            {uber ? "View reviews" : "View wall"} <span aria-hidden="true">↗</span>
-          </Link>
+          <>
+            {uber && (
+              <Link className={adminStyles.quickLink} href="/admin/uber/invoices">
+                Automatic invoicing <span aria-hidden="true">→</span>
+              </Link>
+            )}
+            <Link className={adminStyles.quickLink} href={`/${board}`} target="_blank">
+              {uber ? "View reviews" : "View wall"} <span aria-hidden="true">↗</span>
+            </Link>
+          </>
         }
       />
       <div className={styles.moderationToolbar}>

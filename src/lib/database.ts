@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import { Pool } from "pg";
 
-const CURRENT_SCHEMA_VERSION = 16;
+const CURRENT_SCHEMA_VERSION = 20;
 
 declare global {
   var portfolioDatabasePool: Pool | undefined;
@@ -325,6 +325,80 @@ async function applyMigrations(pool: Pool) {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         INSERT INTO uber_bypass_settings (id, suffix, enabled) VALUES (TRUE, gen_random_uuid()::text, TRUE);
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "017_create_invoices",
+      "invoices",
+      `
+        CREATE TABLE IF NOT EXISTS invoice_counters (
+          year INTEGER PRIMARY KEY,
+          last_number INTEGER NOT NULL CHECK (last_number > 0)
+        );
+
+        CREATE TABLE IF NOT EXISTS invoices (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          number TEXT UNIQUE,
+          document JSONB NOT NULL,
+          status TEXT NOT NULL DEFAULT 'draft'
+            CHECK (status IN ('draft', 'issued', 'sent', 'paid', 'void')),
+          revision INTEGER NOT NULL DEFAULT 1,
+          issued_at TIMESTAMPTZ,
+          sent_at TIMESTAMPTZ,
+          paid_at TIMESTAMPTZ,
+          voided_at TIMESTAMPTZ,
+          published_at TIMESTAMPTZ,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          CHECK ((status = 'draft') = (number IS NULL)),
+          CHECK (published_at IS NULL OR status IN ('issued', 'sent', 'paid'))
+        );
+        CREATE INDEX IF NOT EXISTS invoices_public_idx
+          ON invoices (published_at DESC, number DESC) WHERE published_at IS NOT NULL;
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "018_create_ride_invoice_settings",
+      "ride_invoice_settings",
+      `
+        CREATE TABLE IF NOT EXISTS ride_invoice_settings (
+          id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
+          enabled BOOLEAN NOT NULL DEFAULT TRUE
+        );
+        INSERT INTO ride_invoice_settings (id) VALUES (TRUE) ON CONFLICT (id) DO NOTHING;
+        ALTER TABLE ride_reviews
+          ADD COLUMN IF NOT EXISTS invoice_id UUID UNIQUE REFERENCES invoices (id) ON DELETE SET NULL,
+          ADD COLUMN IF NOT EXISTS invoice_token UUID UNIQUE;
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "019_add_ride_invoice_template",
+      "ride_invoice_settings",
+      `
+        ALTER TABLE ride_invoice_settings ADD COLUMN IF NOT EXISTS template JSONB;
+        UPDATE invoices i
+        SET document = jsonb_set(i.document, '{note}',
+          to_jsonb(replace(i.document->>'note', ' For fun only.', '')))
+        FROM ride_reviews r
+        WHERE r.invoice_id = i.id
+          AND i.document->>'note' ~ '^Rated [1-5]/5 stars[.] For fun only[.] No payment is due[.]$';
+      `,
+    );
+
+    await applyMigration(
+      client,
+      "020_track_invoice_source",
+      "invoices",
+      `
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'manual'
+          CHECK (source IN ('manual', 'ride'));
+        UPDATE invoices i SET source = 'ride'
+        FROM ride_reviews r WHERE r.invoice_id = i.id AND i.source <> 'ride';
       `,
     );
 

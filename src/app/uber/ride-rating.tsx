@@ -12,14 +12,22 @@ export function RideRating({ receipt }: { receipt: string }) {
   return (
     <div className={styles.stub}>
       {result && "saved" in result ? (
-        <output className={styles.thanks}>
-          <strong>Thanks for riding!</strong>
-          <span>
-            {result.published
-              ? "Your review is published."
-              : "Your review is in the moderation queue."}
-          </span>
-        </output>
+        <>
+          <output className={styles.thanks}>
+            <strong>Thanks for riding!</strong>
+            <span>
+              {result.published
+                ? "Your review is published."
+                : "Your review is in the moderation queue."}
+            </span>
+          </output>
+          {result.invoiceToken && (
+            <nav className={styles.invoiceLinks} aria-label="Uber invoice">
+              <a href={`/uber/invoice/${result.invoiceToken}`}>View invoice</a>
+              <a href={`/uber/invoice/${result.invoiceToken}/pdf`}>Download PDF</a>
+            </nav>
+          )}
+        </>
       ) : (
         <form action={action}>
           <input type="hidden" name="receipt" value={receipt} />
