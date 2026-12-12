@@ -1,6 +1,7 @@
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { StatusRefreshButton } from "@/components/admin/StatusRefreshButton";
 import styles from "@/components/admin/admin.module.scss";
+import { requireAdminSession } from "@/lib/require-admin";
 import { getSiteStatus } from "@/lib/site-status";
 import { formatDubaiDateTime, formatDuration } from "@/utils/formatDate";
 import { Column, Row, StatusIndicator, Text } from "@once-ui-system/core";
@@ -39,6 +40,7 @@ function StatusCard({
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdminSession();
   const status = await getSiteStatus();
   const database = status.database;
   const github = status.github;

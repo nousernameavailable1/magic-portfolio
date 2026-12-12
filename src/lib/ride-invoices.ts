@@ -47,6 +47,8 @@ export async function setRideInvoiceTemplate(template: RideInvoiceTemplate) {
   return template;
 }
 
+export class ReceiptConflict extends Error {}
+
 export async function saveRideRating({
   receipt,
   stars,
@@ -78,12 +80,15 @@ export async function saveRideRating({
     if (!status) {
       // A retried submission uses the original receipt and can recover its link.
       const stored = await client.query<{ status: string; invoice_token: string | null }>(
-        `SELECT r.status, CASE WHEN r.reviewer_name = $2 AND r.stars = $3
-          AND i.status <> 'void' THEN r.invoice_token END AS invoice_token
-         FROM ride_reviews r LEFT JOIN invoices i ON i.id = r.invoice_id
-         WHERE r.receipt_id = $1`,
-        [receipt, name, stars],
+        `SELECT r.status, CASE WHEN i.status IN ('issued','sent','paid') THEN r.invoice_token END AS invoice_token
+         FROM ride_reviews r LEFT JOIN invoices i ON i.id=r.invoice_id
+         WHERE r.receipt_id=$1 AND r.reviewer_name IS NOT DISTINCT FROM $2 AND r.stars=$3 AND r.body=$4`,
+        [receipt, name, stars, body],
       );
+      if (!stored.rows[0])
+        throw new ReceiptConflict(
+          "That receipt already has a different review. Reload to start a new review.",
+        );
       status = stored.rows[0]?.status;
       invoiceToken = stored.rows[0]?.invoice_token ?? null;
     } else if (name) {

@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import {
   getSiteTextDefinition,
   getSiteTextState,
@@ -50,7 +51,7 @@ async function getFields() {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+  if (!(await isAuthorized(request))) return unauthorized();
 
   try {
     return NextResponse.json({ fields: await getFields() });
@@ -59,8 +60,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function patch(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const payload = (await request.json().catch(() => null)) as {
     key?: unknown;
@@ -92,8 +93,8 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function put(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const payload = (await request.json().catch(() => null)) as {
     key?: unknown;
@@ -127,8 +128,8 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function remove(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const key = request.nextUrl.searchParams.get("key");
   if (!key || !isSiteTextKey(key)) {
@@ -151,3 +152,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Could not reset this text." }, { status: 503 });
   }
 }
+
+export const PATCH = auditMutation("admin.text.patch", patch);
+
+export const PUT = auditMutation("admin.text.put", put);
+
+export const DELETE = auditMutation("admin.text.delete", remove);

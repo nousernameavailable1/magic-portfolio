@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { getFinanceVisibility, saveSiteText } from "@/lib/site-text";
 import { revalidatePath } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
@@ -14,7 +15,7 @@ function unauthorized() {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+  if (!(await isAuthorized(request))) return unauthorized();
 
   try {
     return NextResponse.json({ visible: await getFinanceVisibility() });
@@ -23,8 +24,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function patch(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const payload = (await request.json().catch(() => null)) as { visible?: unknown } | null;
   if (typeof payload?.visible !== "boolean") {
@@ -39,3 +40,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Could not update Finance visibility." }, { status: 503 });
   }
 }
+
+export const PATCH = auditMutation("admin.finance.patch", patch);

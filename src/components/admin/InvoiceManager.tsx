@@ -2,6 +2,7 @@
 
 import { InvoicePreview } from "@/components/invoices/InvoicePreview";
 import {
+  type AdminInvoiceSummary,
   type InvoiceForm,
   type InvoiceRecord,
   invoiceDate,
@@ -10,10 +11,11 @@ import {
   invoiceToday,
   isInvoiceOverdue,
 } from "@/lib/invoice-document";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { HiArrowLeft, HiArrowTopRightOnSquare, HiPlus } from "react-icons/hi2";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { InvoiceEditor } from "./InvoiceEditor";
+import { useAdminList, useProtectDraft } from "./ListPager";
 import styles from "./invoice-manager.module.scss";
 
 const endpoint = "/api/admin/invoices";
@@ -32,19 +34,12 @@ const actionLabels = {
 type InvoiceAction = keyof typeof actionLabels;
 type Screen = { view: "list" | "new" } | { view: "details" | "edit"; id: string };
 
-async function fetchInvoices(signal?: AbortSignal): Promise<InvoiceRecord[]> {
-  const response = await fetch(endpoint, { cache: "no-store", signal });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "Could not load invoices.");
-  return data.invoices;
-}
-
 function InvoiceTable({
   invoices,
   today,
   onOpen,
 }: {
-  invoices: InvoiceRecord[];
+  invoices: AdminInvoiceSummary[];
   today: string;
   onOpen: (id: string) => void;
 }) {
@@ -96,74 +91,73 @@ function InvoiceTable({
 }
 
 export function InvoiceManager({ senderName }: { senderName: string }) {
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [opened, setOpened] = useState<InvoiceRecord>();
+  const [dirty, setDirty] = useState(false);
+  useProtectDraft(dirty);
   const [screen, setScreen] = useState<Screen>({ view: "list" });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [visibility, setVisibility] = useState("all");
-  const [loading, setLoading] = useState(true);
+  const {
+    loading,
+    data,
+    pager,
+    error: listError,
+    refresh,
+  } = useAdminList<{ invoices: AdminInvoiceSummary[] }>(endpoint, {
+    q: search,
+    status,
+    visibility,
+  });
+  const invoices = data?.invoices ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmVoid, setConfirmVoid] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchInvoices(controller.signal)
-      .then(setInvoices)
-      .catch((error) => {
-        if (!controller.signal.aborted) setError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
-
-  const current = "id" in screen ? invoices.find(({ id }) => id === screen.id) : undefined;
+  const current = "id" in screen ? opened : undefined;
   const today = invoiceToday();
-  const term = search.trim().toLowerCase();
-  const matching = invoices.filter(
-    (invoice) =>
-      (status === "all" ||
-        (status === "overdue" ? isInvoiceOverdue(invoice, today) : invoice.status === status)) &&
-      (visibility === "all" || invoice.published === (visibility === "public")) &&
-      [
-        invoice.number,
-        invoice.document.title,
-        invoice.document.sender,
-        invoice.document.recipient,
-      ].some((text) => text?.toLowerCase().includes(term)),
-  );
+  const term = search.trim();
+  const matching = invoices;
   const manualInvoices = matching.filter(({ source }) => source === "manual");
   const rideInvoices = matching.filter(({ source }) => source === "ride");
   const filtered = Boolean(term || status !== "all" || visibility !== "all");
 
   function navigate(next: Screen) {
+    if (dirty && !window.confirm("Discard your unsaved invoice changes?")) return;
+    setDirty(false);
     setError("");
     setNotice("");
     setConfirmVoid(false);
     setScreen(next);
   }
 
-  function openInvoice(id: string) {
-    navigate({ view: "details", id });
-  }
-
-  async function refresh() {
-    setLoading(true);
-    setError("");
+  async function openInvoice(id: string) {
+    if (busy) return;
+    setBusy(true);
     try {
-      setInvoices(await fetchInvoices());
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not load invoices.");
+      const response = await fetch(`${endpoint}/${id}`, { cache: "no-store" });
+      const { invoice, error } = await response.json();
+      if (!response.ok || !invoice) throw new Error(error);
+      setOpened(invoice);
+      navigate({ view: "details", id });
+    } catch {
+      setError("Could not open invoice.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
 
   async function mutate(action: InvoiceAction, form?: InvoiceForm) {
     if (busy) return;
+    if (
+      action === "publish" &&
+      current?.source === "ride" &&
+      !window.confirm(
+        "Publish this ride invoice? Anyone will be able to read the passenger’s name and download the full invoice.",
+      )
+    )
+      return;
     setBusy(true);
     setNotice("");
     setError("");
@@ -176,7 +170,9 @@ export function InvoiceManager({ senderName }: { senderName: string }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not update this invoice.");
       const invoice: InvoiceRecord = data.invoice;
-      setInvoices((previous) => [invoice, ...previous.filter(({ id }) => id !== invoice.id)]);
+      setOpened(invoice);
+      setDirty(false);
+      refresh();
       setScreen({ view: "details", id: invoice.id });
       setNotice(actionLabels[action]);
       setConfirmVoid(false);
@@ -209,6 +205,7 @@ export function InvoiceManager({ senderName }: { senderName: string }) {
           <HiArrowLeft aria-hidden="true" /> All invoices
         </button>
       )}
+      {screen.view === "list" && listError && <p role="alert">{listError}</p>}
       {error && (
         <p className={styles.error} role="alert">
           {error}
@@ -221,13 +218,13 @@ export function InvoiceManager({ senderName }: { senderName: string }) {
           <div className={styles.heading}>
             <h2 id="invoice-tracker">Invoice tracker</h2>
             <div className={styles.actions}>
-              <button type="button" disabled={loading} onClick={refresh}>
+              <button type="button" disabled={loading || busy} onClick={refresh}>
                 Refresh
               </button>
               <button
                 type="button"
                 className={styles.primary}
-                disabled={loading}
+                disabled={loading || busy}
                 onClick={() => navigate({ view: "new" })}
               >
                 <HiPlus aria-hidden="true" /> New invoice
@@ -275,7 +272,7 @@ export function InvoiceManager({ senderName }: { senderName: string }) {
                 ? "Refresh to try again."
                 : filtered
                   ? "No manual invoices match these filters."
-                  : "No manual invoices yet."}
+                  : "No manual invoices on this page."}
             </p>
           )}
         </section>
@@ -290,15 +287,17 @@ export function InvoiceManager({ senderName }: { senderName: string }) {
             <p>
               {filtered
                 ? "No auto-generated invoices match these filters."
-                : "No auto-generated invoices yet."}
+                : "No auto-generated invoices on this page."}
             </p>
           )}
         </section>
       )}
 
+      {screen.view === "list" && pager}
       {(screen.view === "new" || (screen.view === "edit" && current)) && (
         <section className={styles.panel}>
           <InvoiceEditor
+            onDirtyChange={setDirty}
             key={current?.id ?? "new"}
             initialDocument={current?.document}
             senderName={senderName}

@@ -3,7 +3,6 @@ import type {
   DisplayConfig,
   EffectsConfig,
   FontsConfig,
-  RoutesConfig,
   SocialSharingConfig,
   StyleConfig,
 } from "@/types";
@@ -11,21 +10,7 @@ import type {
 // IMPORTANT: Replace with your own domain address - it's used for SEO in meta tags and schema
 const baseURL = "https://talal.kadli.org";
 
-const routes: RoutesConfig = {
-  "/": true,
-  "/about": true,
-  "/projects": true,
-  "/blog": true,
-  "/notes": true,
-  "/gallery": true,
-  "/wall": true,
-  "/uber": true,
-  "/invoice": true,
-  "/jumpscare": true,
-  "/rickroll": true,
-  "/terminal": true,
-  "/statistics": true,
-};
+import { routes } from "@/lib/route-registry";
 
 const display: DisplayConfig = {
   location: true,

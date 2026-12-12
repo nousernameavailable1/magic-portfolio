@@ -7,7 +7,7 @@ import { getPortfolioSourceMetrics } from "@/lib/portfolio-case-study";
 import { getProjectSummary, getSiteText } from "@/lib/site-text";
 import { about, baseURL, person, work } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
-import { getProjectPosts } from "@/utils/utils";
+import { getArticle } from "@/utils/utils";
 import {
   AvatarGroup,
   Column,
@@ -23,13 +23,6 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  const posts = getProjectPosts();
-  return posts.map((post) => ({
-    slug: post.slug,
-  }));
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -40,12 +33,11 @@ export async function generateMetadata({
     ? routeParams.slug.join("/")
     : routeParams.slug || "";
 
-  const posts = getProjectPosts();
-  const post = posts.find((post) => post.slug === slugPath);
+  const post = await getArticle("projects", slugPath);
 
   if (!post) return {};
 
-  const text = await getSiteText();
+  const text = await getSiteText("projects");
   const summary = getProjectSummary(text, post.slug, post.metadata.summary);
 
   return Meta.generate({
@@ -68,7 +60,7 @@ export default async function Project({
     ? routeParams.slug.join("/")
     : routeParams.slug || "";
 
-  const post = getProjectPosts().find((post) => post.slug === slugPath);
+  const post = await getArticle("projects", slugPath);
 
   if (!post) {
     notFound();
@@ -83,8 +75,8 @@ export default async function Project({
     post.slug === "magic-portfolio" ? [post.slug, "simple-portfolio-builder"] : [post.slug];
   const isMagicPortfolio = post.slug === "magic-portfolio";
   const [sourceMetrics, text] = await Promise.all([
-    isMagicPortfolio ? getPortfolioSourceMetrics() : null,
-    getSiteText(),
+    isMagicPortfolio ? getPortfolioSourceMetrics().catch(() => null) : null,
+    getSiteText("projects"),
   ]);
   const summary = getProjectSummary(text, post.slug, post.metadata.summary);
 
@@ -114,57 +106,59 @@ export default async function Project({
         }}
       />
       {sourceMetrics && <MagicPortfolioCaseStudy metrics={sourceMetrics} />}
-      <div className={isMagicPortfolio ? caseStudyStyles.original : caseStudyStyles.passthrough}>
-        <Column
-          className={desktop.articleHeader}
-          maxWidth="s"
-          gap="16"
-          horizontal="center"
-          align="center"
-        >
-          <SmartLink href="/projects">
-            <Text variant="label-strong-m">Projects</Text>
-          </SmartLink>
-          <Text variant="body-default-xs" onBackground="neutral-weak" marginBottom="12">
-            {post.metadata.publishedAt && formatDate(post.metadata.publishedAt)}
-          </Text>
-          <Heading variant="display-strong-m">{post.metadata.title}</Heading>
-        </Column>
-        <Row className={desktop.articleAuthors} marginBottom="32" horizontal="center">
-          <Row gap="16" vertical="center">
-            {post.metadata.team && <AvatarGroup reverse avatars={avatars} size="s" />}
-            <Text variant="label-default-m" onBackground="brand-weak">
-              {post.metadata.team?.map((member, idx) => (
-                <span key={`${member.linkedIn}-${member.name}-${idx}`}>
-                  {idx > 0 && (
-                    <Text as="span" onBackground="neutral-weak">
-                      ,{" "}
-                    </Text>
-                  )}
-                  <SmartLink href={member.linkedIn}>{member.name}</SmartLink>
-                </span>
-              ))}
+      {!sourceMetrics && (
+        <>
+          <Column
+            className={desktop.articleHeader}
+            maxWidth="s"
+            gap="16"
+            horizontal="center"
+            align="center"
+          >
+            <SmartLink href="/projects">
+              <Text variant="label-strong-m">Projects</Text>
+            </SmartLink>
+            <Text variant="body-default-xs" onBackground="neutral-weak" marginBottom="12">
+              {post.metadata.publishedAt && formatDate(post.metadata.publishedAt)}
             </Text>
+            <Heading variant="display-strong-m">{post.metadata.title}</Heading>
+          </Column>
+          <Row className={desktop.articleAuthors} marginBottom="32" horizontal="center">
+            <Row gap="16" vertical="center">
+              {post.metadata.team && <AvatarGroup reverse avatars={avatars} size="s" />}
+              <Text variant="label-default-m" onBackground="brand-weak">
+                {post.metadata.team?.map((member, idx) => (
+                  <span key={`${member.linkedIn}-${member.name}-${idx}`}>
+                    {idx > 0 && (
+                      <Text as="span" onBackground="neutral-weak">
+                        ,{" "}
+                      </Text>
+                    )}
+                    <SmartLink href={member.linkedIn}>{member.name}</SmartLink>
+                  </span>
+                ))}
+              </Text>
+            </Row>
           </Row>
-        </Row>
-        {post.metadata.images.length > 0 && (
-          <Media
-            priority
-            aspectRatio="16 / 9"
-            radius="m"
-            alt="image"
-            src={post.metadata.images[0]}
-          />
-        )}
-        <Column
-          className={desktop.articleBody}
-          style={{ margin: "auto" }}
-          as="article"
-          maxWidth="xs"
-        >
-          <CustomMDX headingLinks={false} source={post.content} />
-        </Column>
-      </div>
+          {post.metadata.images.length > 0 && (
+            <Media
+              priority
+              aspectRatio="16 / 9"
+              radius="m"
+              alt={post.metadata.title}
+              src={post.metadata.images[0]}
+            />
+          )}
+          <Column
+            className={desktop.articleBody}
+            style={{ margin: "auto" }}
+            as="article"
+            maxWidth="xs"
+          >
+            <CustomMDX headingLinks={false} source={post.content} />
+          </Column>
+        </>
+      )}
       <Column className={desktop.related} fillWidth gap="40" horizontal="center" marginTop="40">
         <Line maxWidth="40" />
         <Heading as="h2" variant="heading-strong-xl" marginBottom="24">

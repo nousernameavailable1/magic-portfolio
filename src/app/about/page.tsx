@@ -9,22 +9,8 @@ import {
   getSiteText,
 } from "@/lib/site-text";
 import { getWorkExperiences } from "@/lib/work-experiences";
-import { about, baseURL, person, social } from "@/resources";
-import {
-  Avatar,
-  Button,
-  Column,
-  Heading,
-  Icon,
-  IconButton,
-  Media,
-  Meta,
-  Row,
-  Schema,
-  Tag,
-  Text,
-} from "@once-ui-system/core";
-import React from "react";
+import { about, baseURL, person } from "@/resources";
+import { Column, Heading, Media, Meta, Row, Schema, Tag, Text } from "@once-ui-system/core";
 import { FaBitcoin, FaEthereum } from "react-icons/fa6";
 import { HiOutlineCreditCard } from "react-icons/hi2";
 import { SiSolana, SiTether } from "react-icons/si";
@@ -45,7 +31,7 @@ export default async function About() {
       getFinanceVisibility(),
       getFinanceDetails(),
       getCryptoDetails(),
-      getSiteText(),
+      getSiteText("about"),
       getWorkExperiences(),
       getStudies(),
       getTechnicalSkills(),
@@ -66,17 +52,20 @@ export default async function About() {
     {
       title: about.work.title,
       display: about.work.display,
-      items: workExperiences.map((experience) => experience.company),
+      items: workExperiences.map((experience) => ({
+        label: experience.company,
+        target: `work-${experience.id}`,
+      })),
     },
     {
       title: about.studies.title,
       display: about.studies.display,
-      items: studies.map((study) => study.name),
+      items: studies.map((study) => ({ label: study.name, target: `study-${study.id}` })),
     },
     {
       title: about.technical.title,
       display: about.technical.display,
-      items: technicalSkills.map((skill) => skill.title),
+      items: technicalSkills.map((skill) => ({ label: skill.title, target: `skill-${skill.id}` })),
     },
     {
       title: "Finance",
@@ -115,7 +104,7 @@ export default async function About() {
       />
       {about.tableOfContent.display && (
         <aside className={styles.contentsContainer}>
-          <TableOfContents structure={structure} about={about} />
+          <TableOfContents structure={structure} about={{ tableOfContent: about.tableOfContent }} />
         </aside>
       )}
       <Row
@@ -124,112 +113,7 @@ export default async function About() {
         s={{ direction: "column" }}
         horizontal="center"
       >
-        {about.avatar.display && (
-          <Column
-            className={styles.avatar}
-            top="64"
-            fitHeight
-            position="sticky"
-            s={{ position: "relative", style: { top: "auto" } }}
-            xs={{ style: { top: "auto" } }}
-            minWidth="160"
-            paddingX="l"
-            paddingBottom="xl"
-            gap="m"
-            flex={3}
-            horizontal="center"
-          >
-            <Avatar src={person.avatar} size="xl" unoptimized />
-            <Row className={styles.location} gap="8" vertical="center">
-              <Icon onBackground="accent-weak" name="globe" />
-              {person.location}
-            </Row>
-            {person.languages && person.languages.length > 0 && (
-              <Row className={styles.languages} wrap gap="8">
-                {person.languages.map((language) => (
-                  <Tag key={language} size="l">
-                    {language}
-                  </Tag>
-                ))}
-              </Row>
-            )}
-          </Column>
-        )}
-        <Column className={`${styles.blockAlign} ${styles.mainContent}`} flex={9} maxWidth={40}>
-          <Column
-            className={styles.introBlock}
-            id={about.intro.title}
-            fillWidth
-            minHeight="160"
-            vertical="center"
-            marginBottom="32"
-          >
-            <Heading className={styles.textAlign} variant="display-strong-xl">
-              {person.name}
-            </Heading>
-            <Text
-              className={styles.textAlign}
-              variant="display-default-xs"
-              onBackground="neutral-weak"
-            >
-              {person.role}
-            </Text>
-            {social.length > 0 && (
-              <Row
-                className={`${styles.blockAlign} ${styles.socialLinks}`}
-                paddingTop="20"
-                paddingBottom="8"
-                gap="8"
-                wrap
-                horizontal="center"
-                fitWidth
-                data-border="rounded"
-              >
-                {social
-                  .filter((item) => item.essential)
-                  .map(
-                    (item) =>
-                      item.link && (
-                        <React.Fragment key={item.name}>
-                          <Row s={{ hide: true }}>
-                            <Button
-                              key={item.name}
-                              href={item.link}
-                              prefixIcon={item.icon}
-                              label={item.name}
-                              size="s"
-                              weight="default"
-                              variant="secondary"
-                            />
-                          </Row>
-                          <Row hide s={{ hide: false }}>
-                            <IconButton
-                              size="l"
-                              key={`${item.name}-icon`}
-                              href={item.link}
-                              icon={item.icon}
-                              variant="secondary"
-                            />
-                          </Row>
-                        </React.Fragment>
-                      ),
-                  )}
-              </Row>
-            )}
-          </Column>
-
-          {about.intro.display && (
-            <Column
-              className={styles.introduction}
-              textVariant="body-default-l"
-              fillWidth
-              gap="m"
-              marginBottom="xl"
-            >
-              {text["about.introduction"]}
-            </Column>
-          )}
-
+        <Column className={styles.mainContent} flex={9} maxWidth={40}>
           {about.work.display && (
             <>
               <Heading
@@ -242,12 +126,8 @@ export default async function About() {
                 {about.work.title}
               </Heading>
               <Column className={styles.experienceList} fillWidth gap="l" marginBottom="40">
-                {workExperiences.map((experience, index) => (
-                  <Column
-                    className={styles.experience}
-                    key={`${experience.company}-${experience.role}-${index}`}
-                    fillWidth
-                  >
+                {workExperiences.map((experience) => (
+                  <Column className={styles.experience} key={experience.id} fillWidth>
                     <Row
                       className={styles.experienceHeading}
                       fillWidth
@@ -255,7 +135,7 @@ export default async function About() {
                       vertical="end"
                       marginBottom="4"
                     >
-                      <Text id={experience.company} variant="heading-strong-l">
+                      <Text id={`work-${experience.id}`} variant="heading-strong-l">
                         {experience.company}
                       </Text>
                       <Text
@@ -328,14 +208,9 @@ export default async function About() {
                 {about.studies.title}
               </Heading>
               <Column className={styles.studiesList} fillWidth gap="l" marginBottom="40">
-                {studies.map((institution, index) => (
-                  <Column
-                    className={styles.study}
-                    key={`${institution.name}-${index}`}
-                    fillWidth
-                    gap="4"
-                  >
-                    <Text id={institution.name} variant="heading-strong-l">
+                {studies.map((institution) => (
+                  <Column className={styles.study} key={institution.id} fillWidth gap="4">
+                    <Text id={`study-${institution.id}`} variant="heading-strong-l">
                       {institution.name}
                     </Text>
                     <Text variant="heading-default-xs" onBackground="neutral-weak">
@@ -360,8 +235,8 @@ export default async function About() {
               </Heading>
               <Column className={styles.skillsList} fillWidth gap="l">
                 {technicalSkills.map((skill) => (
-                  <Column className={styles.skill} key={skill.title} fillWidth gap="4">
-                    <Text id={skill.title} variant="heading-strong-l">
+                  <Column className={styles.skill} key={skill.id} fillWidth gap="4">
+                    <Text id={`skill-${skill.id}`} variant="heading-strong-l">
                       {skill.title}
                     </Text>
                     <Text variant="body-default-m" onBackground="neutral-weak">
@@ -369,8 +244,8 @@ export default async function About() {
                     </Text>
                     {skill.tags && skill.tags.length > 0 && (
                       <Row className={styles.skillTags} wrap gap="8" paddingTop="8">
-                        {skill.tags.map((tag, tagIndex) => (
-                          <Tag key={`${skill.title}-${tagIndex}`} size="l" prefixIcon={tag.icon}>
+                        {skill.tags.map((tag) => (
+                          <Tag key={tag.id} size="l" prefixIcon={tag.icon}>
                             {tag.name}
                           </Tag>
                         ))}

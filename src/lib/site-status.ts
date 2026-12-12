@@ -82,16 +82,16 @@ async function getDatabaseStatus(): Promise<DatabaseStatus> {
       visits_today: string;
     }>(`
       SELECT
-        (SELECT COUNT(*) FROM wall_submissions) AS total,
-        (SELECT COUNT(*) FROM wall_submissions WHERE status = 'pending') AS pending,
-        (SELECT COUNT(*) FROM wall_submissions WHERE status = 'approved') AS approved,
-        (SELECT COUNT(*) FROM wall_submissions WHERE status = 'rejected') AS rejected,
+        count(*) AS total,
+        count(*) FILTER(WHERE status='pending') AS pending,
+        count(*) FILTER(WHERE status='approved') AS approved,
+        count(*) FILTER(WHERE status='rejected') AS rejected,
         (SELECT COUNT(*) FROM site_visitors) AS visitors_total,
         (
           SELECT COUNT(*)
           FROM site_visits
           WHERE created_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Dubai') AT TIME ZONE 'Asia/Dubai'
-        ) AS visits_today;
+        ) AS visits_today FROM wall_submissions;
     `);
     const counts = result.rows[0];
 

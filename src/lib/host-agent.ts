@@ -2,8 +2,8 @@ import "server-only";
 
 import { request } from "node:http";
 
-// Only these two operations can cross the boundary into the VM agent.
-export function hostAgent(operation: "status" | "update") {
+// Only these fixed operations can cross the boundary into the VM agent.
+export function hostAgent(operation: "status" | "progress" | "update") {
   return new Promise<{ status: number; body: unknown }>((resolve, reject) => {
     const token = process.env.HOST_AGENT_TOKEN;
     if (!token || !/^[a-f0-9]{64}$/.test(token)) {
@@ -24,8 +24,9 @@ export function hostAgent(operation: "status" | "update") {
       {
         hostname: endpoint.hostname,
         port: endpoint.port || 80,
-        path: operation === "status" ? "/status" : "/update",
-        method: operation === "status" ? "GET" : "POST",
+        path:
+          operation === "update" ? "/update" : operation === "progress" ? "/progress" : "/status",
+        method: operation === "update" ? "POST" : "GET",
         headers: { Authorization: `Bearer ${token}` },
       },
       (res) => {

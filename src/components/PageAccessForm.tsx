@@ -25,6 +25,7 @@ export function PageAccessForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(undefined);
     setSubmitting(true);
 
     try {

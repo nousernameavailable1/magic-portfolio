@@ -2,7 +2,7 @@ import GalleryView from "@/components/gallery/GalleryView";
 import styles from "@/components/gallery/gallery.module.scss";
 import { getSiteText } from "@/lib/site-text";
 import { baseURL, gallery, person } from "@/resources";
-import { Column, Flex, Heading, Meta, Schema, Text } from "@once-ui-system/core";
+import { Flex, Meta, Schema } from "@once-ui-system/core";
 
 export async function generateMetadata() {
   return Meta.generate({
@@ -15,7 +15,7 @@ export async function generateMetadata() {
 }
 
 export default async function Gallery() {
-  const text = await getSiteText();
+  const text = await getSiteText("gallery");
   return (
     <Flex className={styles.page} maxWidth="l" data-desktop-gallery>
       <Schema
@@ -44,17 +44,6 @@ export default async function Gallery() {
           {text["gallery.description"]}
         </p>
       </header>
-      <Column className={styles.mobileIntro} gap="8">
-        <Text className={styles.eyebrow} variant="label-strong-s">
-          VISUAL ARCHIVE
-        </Text>
-        <Heading as="h1" variant="display-strong-m">
-          Gallery
-        </Heading>
-        <Text onBackground="neutral-weak">
-          {gallery.images.length} frames. Tap any photograph to open it full size.
-        </Text>
-      </Column>
       <GalleryView />
     </Flex>
   );

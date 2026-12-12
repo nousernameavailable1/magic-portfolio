@@ -5,34 +5,29 @@ import {
   noteSessionCookie,
 } from "@/lib/note-auth";
 import { getNoteAccessRecordBySlug } from "@/lib/notes";
-import { PAGE_SESSION_COOKIE, isValidPageSession } from "@/lib/page-auth";
-import { isPublicRouteLocked } from "@/lib/public-routes";
+import { denyPublicRequest } from "@/lib/public-api";
 import { isNotePasswordRateLimited } from "@/lib/rate-limit";
+import { readObject } from "@/lib/request-body";
 import { type NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
 type AccessRouteContext = { params: Promise<{ slug: string }> };
 
-async function hasNotesPageAccess(request: NextRequest) {
-  if (!(await isPublicRouteLocked("/notes"))) return true;
-  return isValidPageSession(request.cookies.get(PAGE_SESSION_COOKIE)?.value);
-}
-
 export async function POST(request: NextRequest, { params }: AccessRouteContext) {
-  if (!(await hasNotesPageAccess(request))) {
-    return NextResponse.json({ error: "Page access is required." }, { status: 401 });
-  }
+  const denied = await denyPublicRequest(request, "/notes");
+  if (denied) return denied;
 
   const { slug } = await params;
-  if (isNotePasswordRateLimited(request.headers.get("x-forwarded-for"), slug)) {
+  if (await isNotePasswordRateLimited(request.headers.get("x-forwarded-for"), slug)) {
     return NextResponse.json(
       { error: "Too many attempts. Please wait a minute and try again." },
       { status: 429 },
     );
   }
 
-  const payload = (await request.json().catch(() => null)) as { password?: unknown } | null;
+  const payload = await readObject(request);
+  if (payload instanceof Response) return payload;
   const password = typeof payload?.password === "string" ? payload.password : "";
 
   try {

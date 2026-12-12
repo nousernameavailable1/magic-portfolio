@@ -2,18 +2,15 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { RideInvoiceTemplateEditor } from "@/components/admin/RideInvoiceTemplateEditor";
 import styles from "@/components/admin/invoice-manager.module.scss";
 import { RideInvoiceSwitch } from "@/components/wall/RideInvoiceSwitch";
-import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { requireAdminSession } from "@/lib/require-admin";
 import { getRideInvoiceSettings } from "@/lib/ride-invoices";
 import { person } from "@/resources/content";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 export const metadata = { title: "Uber invoice settings" };
 
 export default async function RideInvoiceSettingsPage() {
-  const session = (await cookies()).get(ADMIN_SESSION_COOKIE);
-  if (!isValidAdminSession(session?.value)) redirect("/admin/login");
+  await requireAdminSession();
   const settings = await getRideInvoiceSettings(person.name).catch(() => null);
 
   return (

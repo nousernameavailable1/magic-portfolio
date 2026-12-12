@@ -36,16 +36,27 @@ export function clearVisitorCookie(response: NextResponse) {
 
 export async function recordVisit(visitorId: string) {
   const db = await database();
+  // Count at most one visit per visitor every 30 minutes, even across concurrent tabs.
   await db.query(
-    `
-      INSERT INTO site_visitors (id)
-      VALUES ($1::uuid)
-      ON CONFLICT (id) DO UPDATE SET last_seen_at = NOW();
-    `,
+    `WITH seen AS (
+    INSERT INTO site_visitors (id) VALUES ($1::uuid)
+    ON CONFLICT (id) DO UPDATE SET last_seen_at=now()
+    WHERE site_visitors.last_seen_at <= now() - interval '30 minutes'
+    RETURNING id
+  ) INSERT INTO site_visits(visitor_id) SELECT id FROM seen`,
     [visitorId],
   );
-  await db.query("INSERT INTO site_visits (visitor_id) VALUES ($1::uuid)", [visitorId]);
+  const now = Date.now();
+  if (now >= cleanupAfter) {
+    cleanupAfter = now + 60 * 60 * 1000;
+    await db.query(`DELETE FROM site_visits WHERE id IN
+      (SELECT id FROM site_visits WHERE created_at<now()-interval '90 days' ORDER BY created_at LIMIT 5000)`);
+    await db.query(`DELETE FROM site_visitors WHERE id IN
+      (SELECT id FROM site_visitors WHERE last_seen_at<now()-interval '90 days' LIMIT 1000)
+      AND last_seen_at<now()-interval '90 days'`);
+  }
 }
+let cleanupAfter = 0;
 
 export async function removeVisitor(visitorId: string) {
   const db = await database();

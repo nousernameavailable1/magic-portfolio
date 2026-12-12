@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { clearWallReactions } from "@/lib/wall";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -8,8 +9,8 @@ function isAuthorized(request: NextRequest) {
   return isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
 }
 
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) {
+async function remove(request: NextRequest) {
+  if (!(await isAuthorized(request))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
@@ -27,3 +28,5 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Could not clear likes." }, { status: 503 });
   }
 }
+
+export const DELETE = auditMutation("admin.wall.reactions.delete", remove);

@@ -1,6 +1,6 @@
 import { ProjectCard } from "@/components";
 import { type SiteTextValues, getProjectSummary } from "@/lib/site-text";
-import { getProjectPosts } from "@/utils/utils";
+import { getListings } from "@/utils/utils";
 import { Column } from "@once-ui-system/core";
 import type { ReactNode } from "react";
 import styles from "./Projects.module.scss";
@@ -12,18 +12,10 @@ interface ProjectsProps {
   text?: SiteTextValues;
 }
 
-export function Projects({ range, exclude, portfolioPreview, text }: ProjectsProps) {
-  let allProjects = getProjectPosts();
-
-  // Exclude by slug (exact match)
-  if (exclude && exclude.length > 0) {
-    allProjects = allProjects.filter((post) => !exclude.includes(post.slug));
-  }
-
-  const sortedProjects = allProjects.sort((a, b) => {
-    return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
-  });
-
+export async function Projects({ range, exclude, portfolioPreview, text }: ProjectsProps) {
+  const sortedProjects = (await getListings("projects")).filter(
+    (post) => !exclude?.includes(post.slug),
+  );
   const displayedProjects = range
     ? sortedProjects.slice(range[0] - 1, range[1] ?? sortedProjects.length)
     : sortedProjects;
@@ -39,7 +31,7 @@ export function Projects({ range, exclude, portfolioPreview, text }: ProjectsPro
           description={
             text ? getProjectSummary(text, post.slug, post.metadata.summary) : post.metadata.summary
           }
-          content={post.content}
+          hasContent={post.hasContent}
           avatars={
             post.metadata.team?.map((member) => ({
               src: member.avatar,

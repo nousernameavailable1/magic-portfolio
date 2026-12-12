@@ -9,10 +9,18 @@
 
 /* Text entry uses a neutral focus cue, separate from buttons and other controls. */
 :where(
-  textarea,
-  input:not([type]),
-  input:is([type="text"], [type="search"], [type="password"], [type="email"], [type="url"], [type="tel"], [type="number"])
-):not(:where(.overflow-hidden > .p-4 > [aria-invalid])):focus-visible {
+    textarea,
+    input:not([type]),
+    input:is(
+        [type="text"],
+        [type="search"],
+        [type="password"],
+        [type="email"],
+        [type="url"],
+        [type="tel"],
+        [type="number"]
+      )
+  ):not(:where(.overflow-hidden > .p-4 > [aria-invalid])):focus-visible {
   outline: 1px solid var(--neutral-on-background-weak);
   outline-offset: 1px;
 }

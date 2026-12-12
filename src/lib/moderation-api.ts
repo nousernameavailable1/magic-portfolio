@@ -7,6 +7,7 @@ import {
   updateSubmission,
 } from "@/lib/wall";
 import { type NextRequest, NextResponse } from "next/server";
+import { auditMutation } from "./audit";
 
 function unauthorized() {
   return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -22,7 +23,7 @@ function validId(value: unknown): value is number {
 
 export function moderationHandlers(board: ModerationBoard) {
   async function GET(request: NextRequest) {
-    if (!isAuthorized(request)) return unauthorized();
+    if (!(await isAuthorized(request))) return unauthorized();
     const status = request.nextUrl.searchParams.get("status");
     if (status && !isWallStatus(status)) {
       return NextResponse.json({ error: "Invalid status." }, { status: 400 });
@@ -31,7 +32,7 @@ export function moderationHandlers(board: ModerationBoard) {
 
     try {
       return NextResponse.json({
-        submissions: await getModerationSubmissions(submissionStatus, board),
+        ...(await getModerationSubmissions(submissionStatus, board, request.nextUrl.searchParams)),
       });
     } catch {
       return NextResponse.json({ error: "The moderation queue is unavailable." }, { status: 503 });
@@ -39,7 +40,7 @@ export function moderationHandlers(board: ModerationBoard) {
   }
 
   async function PATCH(request: NextRequest) {
-    if (!isAuthorized(request)) return unauthorized();
+    if (!(await isAuthorized(request))) return unauthorized();
     const payload = (await request.json().catch(() => null)) as {
       id?: unknown;
       status?: unknown;
@@ -79,7 +80,7 @@ export function moderationHandlers(board: ModerationBoard) {
   }
 
   async function DELETE(request: NextRequest) {
-    if (!isAuthorized(request)) return unauthorized();
+    if (!(await isAuthorized(request))) return unauthorized();
     const id = Number(request.nextUrl.searchParams.get("id"));
     if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
@@ -93,5 +94,9 @@ export function moderationHandlers(board: ModerationBoard) {
       return NextResponse.json({ error: "Could not delete this submission." }, { status: 503 });
     }
   }
-  return { GET, PATCH, DELETE };
+  return {
+    GET,
+    PATCH: auditMutation(`admin.${board}.patch`, PATCH),
+    DELETE: auditMutation(`admin.${board}.delete`, DELETE),
+  };
 }

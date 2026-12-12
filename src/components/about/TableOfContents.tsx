@@ -5,7 +5,12 @@ import type { MouseEvent } from "react";
 import styles from "./about.module.scss";
 
 interface TableOfContentsProps {
-  structure: { title: string; target?: string; display: boolean; items: string[] }[];
+  structure: {
+    title: string;
+    target?: string;
+    display: boolean;
+    items: { target: string; label: string }[];
+  }[];
   about: { tableOfContent: { display: boolean; subItems: boolean } };
 }
 
@@ -92,12 +97,12 @@ export default function TableOfContents({ structure, about }: TableOfContentsPro
               {about.tableOfContent.subItems && section.items.length > 0 && (
                 <ul>
                   {section.items.map((item) => (
-                    <li key={item}>
+                    <li key={item.target}>
                       <a
-                        href={`#${encodeURIComponent(item)}`}
-                        onClick={(event) => scrollTo(event, item)}
+                        href={`#${encodeURIComponent(item.target)}`}
+                        onClick={(event) => scrollTo(event, item.target)}
                       >
-                        {item}
+                        {item.label}
                       </a>
                     </li>
                   ))}

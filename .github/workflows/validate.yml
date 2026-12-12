@@ -1,0 +1,74 @@
+name: Validate portfolio
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: disposable-postgres-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      DB_HOST: 127.0.0.1
+      DB_NAME: postgres
+      DB_USER: portfolio_app
+      DB_PASSWORD: disposable-application-test-only
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: python3 -B -m unittest discover -s deploy/host-agent -p 'test_*.py'
+      - name: Provision disposable database and verify repeatable migrations
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-postgres-test-only
+          MIGRATION_PASSWORD: disposable-migration-test-only
+          APP_DB_PASSWORD: ${{ env.DB_PASSWORD }}
+        run: |
+          node scripts/bootstrap-db.mjs
+          node scripts/migrate.mjs
+          node scripts/migrate.mjs
+          node scripts/check-database.mjs
+      - name: Build and verify the standalone website
+        env:
+          ADMIN_PASSWORD: ci-admin-password-only
+          PAGE_ACCESS_PASSWORD: ci-public-password-only
+        run: |
+          export ADMIN_SESSION_SECRET="$(openssl rand -hex 32)"
+          export PAGE_SESSION_SECRET="$(openssl rand -hex 32)"
+          npm run build
+          test ! -e .next/standalone/src/app/page.tsx
+          test -f .next/standalone/src/app/blog/posts/password.mdx
+          test -f .next/standalone/src/resources/fonts/notosansarabic.ttf
+          test -f .next/standalone/node_modules/pg/package.json
+          test -f .next/standalone/node_modules/pdfkit/package.json
+          cp -r public .next/standalone/
+          cp -r .next/static .next/standalone/.next/
+          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/ready
+          node scripts/readiness.mjs
+          curl -fsS http://127.0.0.1:3000/ >/dev/null

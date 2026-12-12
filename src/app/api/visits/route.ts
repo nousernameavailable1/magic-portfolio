@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { isVisitRateLimited } from "@/lib/rate-limit";
 import {
   clearVisitorCookie,
   getExistingVisitorId,
@@ -11,8 +12,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
+  if (await isVisitRateLimited(request.headers.get("x-forwarded-for")))
+    return new NextResponse(null, { status: 429 });
   try {
-    const hasAdminSession = isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+    const hasAdminSession = await isValidAdminSession(
+      request.cookies.get(ADMIN_SESSION_COOKIE)?.value,
+    );
     if (hasAdminSession) {
       const visitorId = getExistingVisitorId(request);
       if (visitorId) {

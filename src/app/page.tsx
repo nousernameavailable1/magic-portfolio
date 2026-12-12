@@ -3,9 +3,6 @@ import { getSiteText } from "@/lib/site-text";
 import { about, baseURL, home, person } from "@/resources";
 import { Column, Meta, Schema } from "@once-ui-system/core";
 import styles from "./page.module.scss";
-// import { Projects } from "@/components/projects/Projects";
-// import { Posts } from "@/components/blog/Posts";
-
 export const dynamic = "force-dynamic";
 
 function isAfterHours() {
@@ -31,7 +28,7 @@ export function generateMetadata() {
 }
 
 export default async function Home() {
-  const text = await getSiteText();
+  const text = await getSiteText("home");
   const afterHours = isAfterHours();
   const headline = afterHours ? text["home.afterHoursHeadline"] : text["home.headline"];
   const subline = afterHours ? text["home.afterHoursDescription"] : text["home.subline"];
@@ -61,36 +58,6 @@ export default async function Home() {
             featuredDescription={text["home.featuredDescription"]}
           />
         </Column>
-        {/* Disabled template sections below also need their commented imports restored. */}
-        {/* --- PROJECTS (FIRST SECTION) --- */}
-        {/* <RevealFx translateY="16" delay={0.6}>
-        <Projects range={[1, 1]} />
-      </RevealFx> */}
-
-        {/* --- BLOG SECTION --- */}
-        {/* {routes["/blog"] && (
-        <Column fillWidth gap="24" marginBottom="l">
-          <Row fillWidth paddingRight="64">
-            <Line maxWidth={48} />
-          </Row>
-          <Row fillWidth gap="24" marginTop="40" s={{ direction: "column" }}>
-            <Row flex={1} paddingLeft="l" paddingTop="24">
-              <Heading as="h2" variant="display-strong-xs" wrap="balance">
-                Latest from the blog
-              </Heading>
-            </Row>
-            <Row flex={3} paddingX="20">
-              <Posts range={[1, 2]} columns="2" />
-            </Row>
-          </Row>
-          <Row fillWidth paddingLeft="64" horizontal="end">
-            <Line maxWidth={48} />
-          </Row>
-        </Column>
-      )} */}
-
-        {/* --- PROJECTS (SECOND SECTION) --- */}
-        {/* <Projects range={[2]} /> */}
       </Column>
     </div>
   );

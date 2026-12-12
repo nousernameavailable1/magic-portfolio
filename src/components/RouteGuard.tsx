@@ -1,7 +1,7 @@
 "use client";
 
 import NotFound from "@/app/not-found";
-import { routes } from "@/resources";
+import { routeEnabled } from "@/lib/route-registry";
 import { usePathname } from "next/navigation";
 
 interface RouteGuardProps {
@@ -9,16 +9,11 @@ interface RouteGuardProps {
 }
 
 function isRouteEnabled(pathname: string) {
-  if (pathname in routes) {
-    return routes[pathname as keyof typeof routes];
-  }
-
-  if (pathname === "/access" || pathname.startsWith("/admin")) {
-    return true;
-  }
-
-  return ["/blog", "/notes", "/projects", "/invoice", "/uber"].some(
-    (route) => pathname.startsWith(`${route}/`) && routes[route as keyof typeof routes],
+  return (
+    pathname === "/access" ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    routeEnabled(pathname)
   );
 }
 

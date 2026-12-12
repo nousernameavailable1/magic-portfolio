@@ -10,6 +10,7 @@ import signal
 import socketserver
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler
 
 LIMIT = 128 * 1024
@@ -17,6 +18,7 @@ STATE = Path("/var/lib/portfolio-host/state.json")
 LOCK = threading.Lock()
 UPDATE_LOCK = threading.Lock()
 LOG_LOCK = threading.Lock()
+log_snapshot = None
 status = {"state": "idle", "phase": "Ready", "updatedAt": None, "output": ""}
 
 
@@ -83,9 +85,32 @@ def bounded(text):
     return text.encode("utf-8")[-LIMIT:].decode("utf-8", errors="replace")
 
 
-def update():
+def recent_logs():
+    # Called under LOG_LOCK. Key by deployment state so a completed update
+    # never returns the cached logs of the previous container.
+    global log_snapshot
+    with LOCK:
+        state = status["state"]
+    if log_snapshot and log_snapshot[0] > time.monotonic() and log_snapshot[1] == state:
+        return log_snapshot[2:]
     try:
-        for phase, action in [("pull", ["pull"]), ("up", ["up", "-d"])]:
+        code, logs = run(["logs", "--no-color", "--timestamps", "--tail", "200"], 8)
+        error = "Could not read container logs." if code else None
+    except Exception:
+        logs, error = "", "Could not read container logs. Check the agent configuration."
+    log_snapshot = (time.monotonic() + 15, state, logs, error)
+    return logs, error
+
+
+def update():
+    global log_snapshot
+    actions = [
+        ("pull", ["pull"]),
+        ("starting services", ["up", "-d", "--wait", "--wait-timeout", "150"]),
+        ("checking website", ["exec", "-T", "portfolio", "node", "scripts/readiness.mjs"]),
+    ]
+    try:
+        for phase, action in actions:
             with LOCK:
                 transcript = status["output"]
             transcript = bounded(transcript + f"\n$ docker compose {' '.join(action)}\n")
@@ -95,13 +120,15 @@ def update():
             if code:
                 save(state="failed", phase=f"{phase} failed (exit {code})")
                 return
-        save(state="succeeded", phase="Compose completed; verify site health")
+        save(state="succeeded", phase="Website readiness verified")
     except Exception:
         with LOCK:
             transcript = status["output"]
         message = "Bridge error; inspect bridge configuration and Docker access"
         save(state="failed", phase=message, output=bounded(transcript + f"\n{message}\n"))
     finally:
+        with LOG_LOCK:
+            log_snapshot = None
         UPDATE_LOCK.release()
 
 
@@ -142,17 +169,19 @@ class Handler(BaseHTTPRequestHandler):
             if self.valid("/health"):
                 self.reply(200, {"ok": True})
             return
+        if self.path == "/progress":
+            if self.valid("/progress"):
+                with LOCK:
+                    payload = dict(status)
+                self.reply(200, payload)
+            return
         if not self.valid("/status"):
             return
         if not LOG_LOCK.acquire(blocking=False):
             self.reply(429, {"error": "Log read already in progress."})
             return
         try:
-            try:
-                code, logs = run(["logs", "--no-color", "--timestamps", "--tail", "200"], 8)
-                error = "Could not read container logs." if code else None
-            except Exception:
-                logs, error = "", "Could not read container logs. Check the agent configuration."
+            logs, error = recent_logs()
             with LOCK:
                 payload = dict(status, logs=logs, logsError=error)
             self.reply(200, payload)

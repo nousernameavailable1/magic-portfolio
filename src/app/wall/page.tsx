@@ -6,7 +6,7 @@ import { Meta } from "@once-ui-system/core";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
-  const text = await getSiteText();
+  const text = await getSiteText("wall");
   return Meta.generate({
     title: "Wall",
     description: text["wall.description"],

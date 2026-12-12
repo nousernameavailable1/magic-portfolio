@@ -1,36 +1,27 @@
 "use client";
+import { useMobileMenu } from "@/components/useMobileMenu";
+import { adminNavigation, adminRoutes } from "@/lib/admin-navigation";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminLogoutButton } from "@/components/wall/AdminLogoutButton";
 import { Icon, Text } from "@once-ui-system/core";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+
 import { FaChartColumn } from "react-icons/fa6";
 import { HiEllipsisHorizontal, HiXMark } from "react-icons/hi2";
 import styles from "./admin.module.scss";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/admin/dashboard";
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileMenuRef = useRef<HTMLDialogElement>(null);
-  const mobileMenuCloseRef = useRef<HTMLButtonElement>(null);
-  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const sectionName =
-    {
-      "/admin/wall": "Wall moderation",
-      "/admin/uber": "Uber moderation",
-      "/admin/uber/invoices": "Uber invoice settings",
-      "/admin/notes": "Notes",
-      "/admin/messages": "Random message pool",
-      "/admin/fakemail": "Fakemail",
-      "/admin/invoices": "Invoices",
-      "/admin/dashboard": "Dashboard",
-      "/admin/text": "Site content",
-      "/admin/map": "Site map",
-      "/admin/vpn": "VPN",
-      "/admin/host": "Host",
-    }[pathname] ?? "Admin";
+  const {
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    mobileMenuRef,
+    mobileMenuCloseRef,
+    mobileMenuTriggerRef,
+  } = useMobileMenu(pathname);
+  const sectionName = adminRoutes.find((item) => item.path === pathname)?.label ?? "Admin";
   const overflowRouteSelected = [
     "/admin/uber",
     "/admin/uber/invoices",
@@ -41,63 +32,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     "/admin/vpn",
     "/admin/host",
   ].includes(pathname);
-
-  useEffect(() => {
-    if (pathname) setMobileMenuOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    const desktopMedia = window.matchMedia("(min-width: 48.001rem)");
-    const menu = mobileMenuRef.current;
-    const focusableSelector =
-      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    const focusableItems = () =>
-      Array.from(menu?.querySelectorAll<HTMLElement>(focusableSelector) ?? []);
-    const closeOnDesktop = (event: MediaQueryListEvent) => {
-      if (event.matches) setMobileMenuOpen(false);
-    };
-    const handleMenuKeys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileMenuOpen(false);
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-      const items = focusableItems();
-      if (items.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    const focusTimer = window.setTimeout(
-      () => mobileMenuCloseRef.current?.focus({ preventScroll: true }),
-      0,
-    );
-    desktopMedia.addEventListener("change", closeOnDesktop);
-    window.addEventListener("keydown", handleMenuKeys);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.clearTimeout(focusTimer);
-      desktopMedia.removeEventListener("change", closeOnDesktop);
-      window.removeEventListener("keydown", handleMenuKeys);
-      if (menu?.contains(document.activeElement)) mobileMenuTriggerRef.current?.focus();
-    };
-  }, [mobileMenuOpen]);
 
   const mobileLink = (
     href: string,
@@ -133,32 +67,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <span /> Personal workspace
         </div>
         <nav className={styles.desktopNav} aria-label="Admin navigation">
-          {[
-            {
-              label: "Overview",
-              links: [{ href: "/admin/dashboard", label: "Dashboard", icon: "globe" }],
-            },
-            {
-              label: "Content",
-              links: [
-                { href: "/admin/wall", label: "Wall moderation", icon: "mail" },
-                { href: "/admin/uber", label: "Uber moderation", icon: "mail" },
-                { href: "/admin/notes", label: "Notes", icon: "stickyNote" },
-                { href: "/admin/messages", label: "Messages", icon: "messages" },
-                { href: "/admin/text", label: "Site content", icon: "text" },
-              ],
-            },
-            {
-              label: "Tools & access",
-              links: [
-                { href: "/admin/fakemail", label: "Fakemail", icon: "email" },
-                { href: "/admin/invoices", label: "Invoices", icon: "document" },
-                { href: "/admin/map", label: "Site map", icon: "map" },
-                { href: "/admin/vpn", label: "VPN", icon: "openvpn" },
-                { href: "/admin/host", label: "Host", icon: "server" },
-              ],
-            },
-          ].map((group) => (
+          {adminNavigation.map((group) => (
             <div className={styles.navGroup} key={group.label}>
               <span className={styles.navLabel}>{group.label}</span>
               {group.links.map((item) => (

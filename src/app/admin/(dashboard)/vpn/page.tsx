@@ -1,11 +1,13 @@
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import styles from "@/components/admin/admin.module.scss";
+import { requireAdminSession } from "@/lib/require-admin";
 import { Column, Icon } from "@once-ui-system/core";
 import Link from "next/link";
 
 export const metadata = { title: "VPN" };
 
-export default function AdminVpnPage() {
+export default async function AdminVpnPage() {
+  await requireAdminSession();
   return (
     <Column fillWidth gap="24">
       <AdminPageHeader

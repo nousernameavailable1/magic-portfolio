@@ -4,7 +4,7 @@ import { ShareSection } from "@/components/blog/ShareSection";
 import desktop from "@/components/public/public-pages.module.scss";
 import { about, baseURL, blog, person } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
-import { getBlogPosts } from "@/utils/utils";
+import { getArticle } from "@/utils/utils";
 import {
   Avatar,
   Column,
@@ -21,13 +21,6 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-export async function generateStaticParams(): Promise<{ slug: string }[]> {
-  const posts = getBlogPosts();
-  return posts.map((post) => ({
-    slug: post.slug,
-  }));
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -38,8 +31,7 @@ export async function generateMetadata({
     ? routeParams.slug.join("/")
     : routeParams.slug || "";
 
-  const posts = getBlogPosts();
-  const post = posts.find((post) => post.slug === slugPath);
+  const post = await getArticle("blog", slugPath);
 
   if (!post) return {};
 
@@ -59,7 +51,7 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
     ? routeParams.slug.join("/")
     : routeParams.slug || "";
 
-  const post = getBlogPosts().find((post) => post.slug === slugPath);
+  const post = await getArticle("blog", slugPath);
 
   if (!post) {
     notFound();

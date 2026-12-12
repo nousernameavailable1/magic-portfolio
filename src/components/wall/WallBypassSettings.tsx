@@ -98,7 +98,7 @@ export function WallBypassSettings({ board }: { board: ModerationBoard }) {
         className={styles.bypassInput}
         aria-label="Bypass suffix"
         id={`${board}-bypass-suffix`}
-        placeholder="--bypass"
+        placeholder="Private suffix"
         value={suffix}
         maxLength={80}
         height="xs"

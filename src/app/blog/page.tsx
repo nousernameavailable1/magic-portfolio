@@ -3,6 +3,7 @@ import { DesktopPageHeading } from "@/components/public/DesktopPageHeading";
 import desktop from "@/components/public/public-pages.module.scss";
 import { getSiteText } from "@/lib/site-text";
 import { baseURL, blog, person } from "@/resources";
+import { getListings } from "@/utils/utils";
 import { Column, Heading, Meta, Schema } from "@once-ui-system/core";
 
 export async function generateMetadata() {
@@ -16,7 +17,7 @@ export async function generateMetadata() {
 }
 
 export default async function Blog() {
-  const text = await getSiteText();
+  const [text, posts] = await Promise.all([getSiteText("blog"), getListings("blog")]);
   return (
     <Column className={desktop.page} maxWidth="m" paddingTop="24">
       <Schema
@@ -37,25 +38,19 @@ export default async function Blog() {
         title="Blog"
         description={text["blog.description"]}
       />
-      <Heading
-        className={desktop.mobileHeading}
-        marginBottom="l"
-        variant="heading-strong-xl"
-        marginLeft="24"
-      >
-        {blog.title}
-      </Heading>
       <Column fillWidth flex={1} gap="40">
         <Posts range={[1, 1]} thumbnail />
         <Posts range={[2, 3]} columns="2" thumbnail direction="column" />
-        <Heading
-          className={desktop.sectionTitle}
-          as="h2"
-          variant="heading-strong-xl"
-          marginLeft="l"
-        >
-          Earlier posts
-        </Heading>
+        {posts.length > 3 && (
+          <Heading
+            className={desktop.sectionTitle}
+            as="h2"
+            variant="heading-strong-xl"
+            marginLeft="l"
+          >
+            Earlier posts
+          </Heading>
+        )}
         <Posts range={[4]} columns="2" />
       </Column>
     </Column>

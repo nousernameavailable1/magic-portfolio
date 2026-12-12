@@ -1,4 +1,5 @@
 import "server-only";
+import { listQuery } from "./list-page";
 
 import type { PoolClient } from "pg";
 import { database } from "./database";
@@ -40,12 +41,28 @@ export function validInvoiceId(id: string) {
   return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 }
 
-export async function listInvoices() {
+export async function listInvoices(params: URLSearchParams) {
+  const { search, limit, offset } = listQuery(params);
   const db = await database();
-  const result = await db.query<InvoiceRow>(
-    `SELECT ${fields} FROM invoices ORDER BY updated_at DESC, id`,
+  const { rows } = await db.query(
+    `SELECT id, number, source,status,revision,published_at IS NOT NULL AS published,
+ json_build_object('title',document->>'title','sender',document->>'sender','recipient',document->>'recipient',
+ 'currency',document->>'currency','total',document->'total','issueDate',document->>'issueDate','dueDate',document->>'dueDate') AS document,
+ count(*) over()::int AS total FROM invoices WHERE
+ ($1='all' OR status=$1 OR ($1='overdue' AND status IN ('issued','sent') AND document->>'dueDate'<>'' AND document->>'dueDate'<$2))
+ AND ($3='all' OR (published_at IS NOT NULL)=($3='public'))
+ AND strpos(lower(concat_ws(' ',number,document->>'title',document->>'sender',document->>'recipient')),lower($4))>0
+ ORDER BY updated_at DESC,id LIMIT $5 OFFSET $6`,
+    [
+      params.get("status") || "all",
+      invoiceToday(),
+      params.get("visibility") || "all",
+      search,
+      limit,
+      offset,
+    ],
   );
-  return result.rows.map(record);
+  return { invoices: rows, total: rows[0]?.total ?? 0 };
 }
 
 export async function createInvoice(

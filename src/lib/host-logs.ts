@@ -9,6 +9,7 @@ export type HostLogLine = {
 const MAX_LINES = 2000;
 const MAX_CHARACTERS = 512 * 1024;
 const MAX_IDENTITIES = 20000;
+const MAX_IDENTITY_BYTES = 2 * 1024 * 1024;
 
 function parseLine(text: string) {
   const match = text.match(/^([^|]+?)\s*\|\s*(?:(\d{4}-\d\d-\d\dT\S+)\s)?(.*)$/);
@@ -28,6 +29,7 @@ function parseLine(text: string) {
  */
 export class HostLogBuffer {
   private seen = new Map<string, number>();
+  private identityBytes = 0;
   private nextId = 0;
   lines: HostLogLine[] = [];
 
@@ -43,12 +45,15 @@ export class HostLogBuffer {
     }
     for (const [text, count] of occurrences) {
       const previous = this.seen.get(text) || 0;
-      this.seen.delete(text);
+      // Count UTF-16 bytes conservatively, including strings stored as Latin-1.
+      if (!this.seen.delete(text)) this.identityBytes += text.length * 2;
       this.seen.set(text, Math.max(count, previous));
     }
-    while (this.seen.size > MAX_IDENTITIES) {
+    while (this.seen.size > MAX_IDENTITIES || this.identityBytes > MAX_IDENTITY_BYTES) {
       const oldest = this.seen.keys().next().value;
-      if (oldest !== undefined) this.seen.delete(oldest);
+      if (oldest === undefined) break;
+      this.identityBytes -= oldest.length * 2;
+      this.seen.delete(oldest);
     }
     if (!additions.length) return this.lines;
     additions.sort(

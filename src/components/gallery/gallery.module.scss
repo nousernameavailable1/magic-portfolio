@@ -1,96 +1,40 @@
-.mobileIntro {
-  display: none;
-}
-
-@media (max-width: 48rem) {
-  .page {
-    flex-direction: column;
-    gap: var(--static-space-20);
-    width: 100%;
-  }
-
-  .mobileIntro {
-    background:
-      radial-gradient(circle at top right, var(--brand-alpha-weak), transparent 48%),
-      color-mix(in srgb, var(--surface-background) 76%, transparent);
-    border: 1px solid var(--neutral-alpha-weak);
-    border-radius: var(--radius-l);
-    display: flex;
-    padding: var(--static-space-20);
-    width: 100%;
-  }
-
-  .eyebrow {
-    color: var(--brand-on-background-strong);
-    letter-spacing: 0.12em;
-  }
-
-  .grid {
-    column-gap: var(--static-space-12) !important;
-  }
-
-  .grid > * {
-    margin-bottom: var(--static-space-12) !important;
-  }
-
-  .image {
-    border: 1px solid var(--neutral-alpha-weak);
-    border-radius: var(--radius-l) !important;
-    box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--static-black) 16%, transparent);
-  }
-}
-
-@media (max-width: 22.5rem) {
-  .grid {
-    column-count: 1 !important;
-  }
-}
-
-.desktopIntro,
-.toolbar,
-.caption {
-  display: none;
-}
+@use "../breakpoints.scss" as breakpoints;
 
 .collection { min-width: 0; width: 100%; }
 .frame { break-inside: avoid; }
 
 .page {
-  --gallery-accent: #a3bce8;
-  --gallery-line: var(--neutral-alpha-medium);
-  --gallery-muted: var(--neutral-on-background-weak);
   flex-direction: column;
-  max-width: 76rem !important;
+  max-width: var(--content-width) !important;
   width: 100%;
 }
-:global([data-theme="light"]) .page { --gallery-accent: #3b6094; }
+
 .desktopIntro { align-items: end; display: flex; gap: 3rem; justify-content: space-between; padding: clamp(3.5rem, 7vh, 5.5rem) 0 3.5rem; }
-.desktopEyebrow { align-items: center; color: var(--gallery-muted); display: flex; font-family: var(--font-code); font-size: 0.65rem; gap: 0.7rem; letter-spacing: 0.12em; margin: 0 0 1.5rem; }
-.desktopEyebrow > span { background: var(--gallery-accent); border-radius: 50%; height: 0.4rem; width: 0.4rem; }
+.desktopEyebrow { align-items: center; color: var(--neutral-on-background-weak); display: flex; font-family: var(--font-code); font-size: 0.65rem; gap: 0.7rem; letter-spacing: 0.12em; margin: 0 0 1.5rem; }
+.desktopEyebrow > span { background: var(--public-accent); border-radius: 50%; height: 0.4rem; width: 0.4rem; }
 .desktopIntro h1 { font-size: clamp(4.5rem, 7vw, 7rem); font-weight: 500; letter-spacing: -0.075em; line-height: 1; margin: 0; }
-.desktopIntro h1 > span { color: var(--gallery-accent); }
-.desktopDescription { color: var(--gallery-muted); font-size: 1rem; line-height: 1.8; margin: 0 0 0.3rem; }
-.toolbar { align-items: center; border-top: 1px solid var(--gallery-line); display: flex; gap: 1rem; justify-content: space-between; padding: 1.25rem 0 2rem; }
-.collectionInfo { color: var(--gallery-muted); display: flex; font-size: 0.75rem; gap: 1.5rem; }
-.collectionInfo > :first-child { color: var(--gallery-accent); font-family: var(--font-code); font-size: 0.65rem; letter-spacing: 0.05em; text-transform: uppercase; }
-.viewControls { margin: 0; min-width: 0; background: color-mix(in srgb, var(--neutral-on-background-strong) 3%, var(--page-background)); border: 1px solid var(--gallery-line); border-radius: 0.6rem; display: flex; gap: 0.25rem; padding: 0.25rem; }
-.viewControls button { align-items: center; background: transparent; border: 0; border-radius: 0.4rem; color: var(--gallery-muted); cursor: pointer; display: flex; font: inherit; font-size: 0.7rem; gap: 0.5rem; min-height: 2.25rem; padding: 0.4rem 0.7rem; transition: background 160ms ease, color 160ms ease; }
+.desktopIntro h1 > span { color: var(--public-accent); }
+.desktopDescription { color: var(--neutral-on-background-weak); font-size: 1rem; line-height: 1.8; margin: 0 0 0.3rem; }
+.toolbar { align-items: center; border-top: 1px solid var(--neutral-alpha-medium); display: flex; gap: 1rem; justify-content: space-between; padding: 1.25rem 0 2rem; }
+.collectionInfo { color: var(--neutral-on-background-weak); display: flex; font-size: var(--caption-size); gap: 1.5rem; }
+.collectionInfo > :first-child { color: var(--public-accent); font-family: var(--font-code); font-size: 0.65rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.viewControls { margin: 0; min-width: 0; background: color-mix(in srgb, var(--neutral-on-background-strong) 3%, var(--page-background)); border: 1px solid var(--neutral-alpha-medium); border-radius: 0.6rem; display: flex; gap: 0.25rem; padding: 0.25rem; }
+.viewControls button { align-items: center; background: transparent; border: 0; border-radius: 0.4rem; color: var(--neutral-on-background-weak); cursor: pointer; display: flex; font: inherit; font-size: 0.7rem; gap: 0.5rem; min-height: 2.25rem; padding: 0.4rem 0.7rem; transition: background 160ms ease, color 160ms ease; }
 .viewControls button[aria-pressed="true"] { background: var(--neutral-alpha-medium); color: var(--neutral-on-background-strong); }
-.viewControls button:hover { color: var(--gallery-accent); }
-.viewControls button:focus-visible { outline: 2px solid var(--gallery-accent); outline-offset: 3px; }
+.viewControls button:hover { color: var(--public-accent); }
+.viewControls button:focus-visible { outline: 2px solid var(--public-accent); outline-offset: 3px; }
 .viewControls svg { height: 1rem; width: 1rem; }
 .page .grid { column-count: 2 !important; column-gap: 1.75rem !important; }
 .collection[data-layout="contact"] .grid { column-count: 3 !important; column-gap: 1.25rem !important; }
 .page .grid > * { margin-bottom: 2rem !important; }
-.image { border: 1px solid var(--gallery-line); border-radius: 0.6rem !important; }
-.caption { align-items: baseline; color: var(--gallery-muted); display: flex; font-size: 0.75rem; gap: 0.8rem; line-height: 1.6; padding: 0.85rem 0.15rem 0; }
-.frameNumber { color: var(--gallery-accent); flex-shrink: 0; font-family: var(--font-code); font-size: 0.6rem; }
-.caption > svg { align-self: center; color: var(--gallery-accent); flex-shrink: 0; height: 0.85rem; margin-left: auto; opacity: 0; transition: opacity 160ms ease, transform 160ms ease; width: 0.85rem; }
+.image { border: 1px solid var(--neutral-alpha-medium); border-radius: 0.6rem !important; }
+.caption { align-items: baseline; color: var(--neutral-on-background-weak); display: flex; font-size: var(--caption-size); gap: 0.8rem; line-height: 1.6; padding: 0.85rem 0.15rem 0; }
+.frameNumber { color: var(--public-accent); flex-shrink: 0; font-family: var(--font-code); font-size: 0.6rem; }
+.caption > svg { align-self: center; color: var(--public-accent); flex-shrink: 0; height: 0.85rem; margin-left: auto; opacity: 0; transition: opacity 160ms ease, transform 160ms ease; width: 0.85rem; }
 .frame:hover .caption > svg { opacity: 1; transform: translate(2px, -2px); }
 .frame:hover .caption { color: var(--neutral-on-background-strong); }
 
-
-@media (min-width: 48.001rem) and (max-width: 64rem) {
+@media (min-width: breakpoints.$desktop) and (max-width: breakpoints.$m) {
   .collectionInfo > :last-child { display: none; }
   .desktopDescription { font-size: 0.85rem; }
 }
@@ -102,8 +46,7 @@
 
 // Responsive composition for the shared public design.
 
-@media (max-width: 48rem) {
-  .mobileIntro { display: none !important; }
+@include breakpoints.s {
   .desktopIntro { flex-direction: column; align-items: flex-start; gap: 1.25rem; padding: 2.75rem 0 1rem; }
   .desktopIntro h1 { font-size: clamp(3.3rem, 14vw, 5rem); }
   .desktopDescription { font-size: 0.95rem; }
@@ -118,3 +61,12 @@
   .caption > svg { display: none; }
   .image { box-shadow: none; }
 }
+
+.open { display:block; padding:0; background:none; border:0; cursor:zoom-in; width:100%; border-radius:.6rem; }
+.open:focus-visible,.viewer button:focus-visible {outline: 3px solid var(--public-accent); outline-offset: 3px;}
+.viewer { width:min(95vw,85rem); border:0; border-radius:1rem; background:var(--page-background); color:var(--neutral-on-background-strong); }
+.viewer::backdrop { background:rgb(0 0 0 / 85%); }
+.viewer img { display:block; width:100%; height:68dvh; object-fit:contain; }
+.viewer form {text-align:right;}
+.viewer button {border:1px solid var(--neutral-alpha-medium); border-radius:.5rem; background:transparent; color:inherit; min-height:2.75rem; padding:0 .75rem; cursor:pointer;}
+.viewer footer {display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-size:.85rem; margin-top:.5rem;}

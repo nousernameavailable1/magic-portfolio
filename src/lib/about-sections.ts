@@ -7,8 +7,8 @@ import {
   defaultStudies,
   defaultTechnicalSkills,
 } from "@/lib/about-section-data";
-import { database } from "@/lib/database";
 import { cache } from "react";
+import { getCollection } from "./about-api";
 
 const STUDIES_STORE_KEY = "about.studyEntries";
 const TECHNICAL_SKILLS_STORE_KEY = "about.technicalSkillEntries";
@@ -81,59 +81,29 @@ function parseList<T>(
   }
 }
 
-async function getStoredValue(key: string) {
-  const db = await database();
-  const result = await db.query<{ value: string }>("SELECT value FROM site_text WHERE key = $1", [
-    key,
-  ]);
-  return result.rows[0]?.value;
-}
-
-async function saveStoredValue(key: string, value: unknown) {
-  const db = await database();
-  await db.query(
-    `
-      INSERT INTO site_text (key, value)
-      VALUES ($1, $2)
-      ON CONFLICT (key) DO UPDATE
-      SET value = EXCLUDED.value, updated_at = NOW()
-    `,
-    [key, JSON.stringify(value)],
-  );
-}
-
-export async function getStoredStudies() {
-  return parseList(await getStoredValue(STUDIES_STORE_KEY), isStudy, copyStudies());
-}
+export const getStoredStudies = getCollection(STUDIES_STORE_KEY, (value) => {
+  return parseList(value, isStudy, copyStudies());
+});
 
 export const getStudies = cache(async () => {
   try {
-    return await getStoredStudies();
+    return (await getStoredStudies()).items;
   } catch {
     return copyStudies();
   }
 });
 
-export function saveStudies(studies: StudyEntry[]) {
-  return saveStoredValue(STUDIES_STORE_KEY, studies);
-}
-
-export async function getStoredTechnicalSkills() {
-  return parseList(
-    await getStoredValue(TECHNICAL_SKILLS_STORE_KEY),
-    isTechnicalSkill,
-    copyTechnicalSkills(),
-  ).map((skill) => ({ ...skill, images: resolveTechnicalSkillImages(skill) }));
-}
+export const getStoredTechnicalSkills = getCollection(TECHNICAL_SKILLS_STORE_KEY, (value) => {
+  return parseList(value, isTechnicalSkill, copyTechnicalSkills()).map((skill) => ({
+    ...skill,
+    images: resolveTechnicalSkillImages(skill),
+  }));
+});
 
 export const getTechnicalSkills = cache(async () => {
   try {
-    return await getStoredTechnicalSkills();
+    return (await getStoredTechnicalSkills()).items;
   } catch {
     return copyTechnicalSkills();
   }
 });
-
-export function saveTechnicalSkills(skills: TechnicalSkillEntry[]) {
-  return saveStoredValue(TECHNICAL_SKILLS_STORE_KEY, skills);
-}

@@ -2,9 +2,9 @@
 
 import { InvoiceValidationError } from "@/lib/invoice-document";
 import { PAGE_SESSION_COOKIE, isValidPageSession } from "@/lib/page-auth";
-import { isPublicRouteLocked } from "@/lib/public-routes";
+import { accessFor, getRoutePolicy } from "@/lib/public-routes";
 import { isRideReviewRateLimited } from "@/lib/rate-limit";
-import { saveRideRating } from "@/lib/ride-invoices";
+import { ReceiptConflict, saveRideRating } from "@/lib/ride-invoices";
 import { prepareSubmission } from "@/lib/wall";
 import { person } from "@/resources/content";
 import { revalidatePath } from "next/cache";
@@ -16,7 +16,9 @@ export type ReviewResult =
   | null;
 
 export async function submitRideReview(_: ReviewResult, form: FormData): Promise<ReviewResult> {
-  if (await isPublicRouteLocked("/uber")) {
+  const policy = await getRoutePolicy().catch(() => null);
+  if (!policy || !accessFor(policy, "/uber").enabled) return { error: "Reviews are unavailable." };
+  if (accessFor(policy, "/uber").locked) {
     const session = (await cookies()).get(PAGE_SESSION_COOKIE);
     if (!isValidPageSession(session?.value)) return { error: "This page now requires a password." };
   }
@@ -32,7 +34,7 @@ export async function submitRideReview(_: ReviewResult, form: FormData): Promise
   ) {
     return { error: "Reload the Uber page and try again." };
   }
-  if (isRideReviewRateLimited((await headers()).get("x-forwarded-for"))) {
+  if (await isRideReviewRateLimited((await headers()).get("x-forwarded-for"))) {
     return { error: "Too many reviews at once. Try again in a minute." };
   }
 
@@ -60,7 +62,8 @@ export async function submitRideReview(_: ReviewResult, form: FormData): Promise
     revalidatePath("/uber");
     return { saved: true, ...result };
   } catch (error) {
-    if (error instanceof InvoiceValidationError) return { error: error.message };
+    if (error instanceof InvoiceValidationError || error instanceof ReceiptConflict)
+      return { error: error.message };
     return { error: "Couldn’t save your review. Please try again." };
   }
 }

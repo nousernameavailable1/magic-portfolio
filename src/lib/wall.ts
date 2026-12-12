@@ -1,12 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { database } from "@/lib/database";
 
 export const WALL_STATUSES = ["pending", "approved", "rejected"] as const;
 export type WallStatus = (typeof WALL_STATUSES)[number];
 export type ModerationBoard = "wall" | "uber";
-export const DEFAULT_WALL_BYPASS_SETTINGS = {
-  suffix: "--bypass",
-  enabled: true,
-} as const;
 const WALL_BYPASS_SUFFIX_MAX_LENGTH = 80;
 
 export type WallBypassSettings = {
@@ -61,45 +58,34 @@ export function isWallStatus(value: unknown): value is WallStatus {
   return typeof value === "string" && WALL_STATUSES.includes(value as WallStatus);
 }
 
-export async function getPublishedSubmissions(visitorId?: string) {
+export async function getPublishedSubmissions(
+  visitorId: string | undefined,
+  params: URLSearchParams,
+) {
   const db = await database();
-  const result = await db.query<SubmissionRow>(
+  const loved = params.get("sort") === "loved";
+  const page = Number(params.get("page"));
+  const offset = Number.isSafeInteger(page) && page > 0 && page <= 1000000 ? (page - 1) * 25 : 0;
+  const count = "(SELECT count(*) FROM wall_reactions r WHERE r.submission_id=s.id)";
+  const { rows } = await db.query<SubmissionRow & { total: number }>(
     `
-    SELECT
-      submissions.id,
-      submissions.body,
-      submissions.admin_note,
-      submissions.status,
-      submissions.pinned,
-      submissions.created_at,
-      submissions.reviewed_at,
-      submissions.published_at,
-      COUNT(reactions.submission_id) AS reaction_count,
-      COALESCE(BOOL_OR(reactions.visitor_id = $1::uuid), FALSE) AS reacted
-    FROM wall_submissions AS submissions
-    LEFT JOIN wall_reactions AS reactions ON reactions.submission_id = submissions.id
-    WHERE submissions.status = 'approved'
-    GROUP BY
-      submissions.id,
-      submissions.body,
-      submissions.admin_note,
-      submissions.status,
-      submissions.pinned,
-      submissions.created_at,
-      submissions.reviewed_at,
-      submissions.published_at
-    ORDER BY submissions.pinned DESC, submissions.published_at DESC
-    LIMIT 100
-  `,
-    [visitorId ?? null],
+ WITH page AS MATERIALIZED (
+ SELECT s.*,count(*) OVER()::int AS total ${loved ? `,${count} AS loves` : ""}
+ FROM wall_submissions s WHERE s.status='approved'
+ ORDER BY pinned DESC,${loved ? "loves DESC," : ""} published_at DESC,id DESC LIMIT 25 OFFSET $2)
+ SELECT s.*,${loved ? "s.loves" : count} AS reaction_count,
+ EXISTS(SELECT FROM wall_reactions WHERE submission_id=s.id AND visitor_id=$1::uuid) AS reacted
+ FROM page s ORDER BY pinned DESC,${loved ? "loves DESC," : ""} published_at DESC,id DESC`,
+    [visitorId ?? null, offset],
   );
-  return result.rows.map(mapSubmission);
+  return { submissions: rows.map(mapSubmission), total: rows[0]?.total ?? 0 };
 }
 
 export function isValidWallBypassSuffix(value: string) {
   const suffix = value.trim();
   return (
     suffix.length > 0 &&
+    suffix.toLowerCase() !== "--bypass" &&
     suffix.length <= WALL_BYPASS_SUFFIX_MAX_LENGTH &&
     !suffix.includes("\n") &&
     !suffix.includes("\r")
@@ -118,7 +104,7 @@ export async function getWallBypassSettings(
     `SELECT suffix, enabled FROM ${bypassTable(board)} WHERE id = TRUE`,
   );
   const settings = result.rows[0];
-  return settings ?? { ...DEFAULT_WALL_BYPASS_SETTINGS, enabled: board === "wall" };
+  return settings ?? { suffix: randomUUID(), enabled: false };
 }
 
 export async function saveWallBypassSettings(
@@ -138,12 +124,7 @@ export async function saveWallBypassSettings(
       SET suffix = COALESCE($1, settings.suffix), enabled = COALESCE($2, settings.enabled), updated_at = NOW()
       RETURNING suffix, enabled
     `,
-    [
-      suffix ?? null,
-      settings.enabled ?? null,
-      DEFAULT_WALL_BYPASS_SETTINGS.suffix,
-      board === "wall",
-    ],
+    [suffix ?? null, settings.enabled ?? null, randomUUID(), false],
   );
   return result.rows[0];
 }
@@ -226,23 +207,14 @@ export async function toggleWallReaction(submissionId: number, visitorId: string
 
 export const RIDE_REVIEWS_PER_PAGE = 20;
 
-export async function getRideReviews(
-  list: { page: number } | { status?: WallStatus },
-): Promise<RideReview[]> {
-  const publicHistory = "page" in list;
+export async function getRideReviews({ page }: { page: number }): Promise<RideReview[]> {
   const db = await database();
-  const result = await db.query<SubmissionRow & { reviewer_name: string | null; stars: number }>(
-    `SELECT id, reviewer_name, stars, body, admin_note, status, pinned, created_at, reviewed_at, published_at
-     FROM ride_reviews WHERE ($1::text IS NULL OR status = $1)
-     ORDER BY ${publicHistory ? "pinned DESC, published_at DESC" : "created_at DESC"}, id DESC
-     LIMIT $2 OFFSET $3`,
-    [
-      publicHistory ? "approved" : (list.status ?? null),
-      publicHistory ? RIDE_REVIEWS_PER_PAGE : 200,
-      publicHistory ? (list.page - 1) * RIDE_REVIEWS_PER_PAGE : 0,
-    ],
+  const { rows } = await db.query<SubmissionRow & { reviewer_name: string | null; stars: number }>(
+    `SELECT id,reviewer_name,stars,body,admin_note,status,pinned,created_at,reviewed_at,published_at
+ FROM ride_reviews WHERE status='approved' ORDER BY pinned DESC,published_at DESC,id DESC LIMIT $1 OFFSET $2`,
+    [RIDE_REVIEWS_PER_PAGE, (page - 1) * RIDE_REVIEWS_PER_PAGE],
   );
-  return result.rows.map((row) => ({
+  return rows.map((row) => ({
     ...mapSubmission(row),
     reviewerName: row.reviewer_name,
     stars: row.stars,
@@ -250,67 +222,39 @@ export async function getRideReviews(
 }
 
 export async function getModerationSubmissions(
-  status?: WallStatus,
-  board: ModerationBoard = "wall",
+  status: WallStatus | undefined,
+  board: ModerationBoard,
+  params: URLSearchParams,
 ) {
-  if (board === "uber") return getRideReviews({ status });
   const db = await database();
-  const result = status
-    ? await db.query<SubmissionRow>(
-        `
-        SELECT
-          submissions.id,
-          submissions.body,
-          submissions.admin_note,
-          submissions.status,
-          submissions.pinned,
-          submissions.created_at,
-          submissions.reviewed_at,
-          submissions.published_at,
-          COUNT(reactions.submission_id) AS reaction_count
-        FROM wall_submissions AS submissions
-        LEFT JOIN wall_reactions AS reactions ON reactions.submission_id = submissions.id
-        WHERE submissions.status = $1
-        GROUP BY
-          submissions.id,
-          submissions.body,
-          submissions.admin_note,
-          submissions.status,
-          submissions.pinned,
-          submissions.created_at,
-          submissions.reviewed_at,
-          submissions.published_at
-        ORDER BY submissions.created_at DESC
-        LIMIT 200
-      `,
-        [status],
-      )
-    : await db.query<SubmissionRow>(`
-        SELECT
-          submissions.id,
-          submissions.body,
-          submissions.admin_note,
-          submissions.status,
-          submissions.pinned,
-          submissions.created_at,
-          submissions.reviewed_at,
-          submissions.published_at,
-          COUNT(reactions.submission_id) AS reaction_count
-        FROM wall_submissions AS submissions
-        LEFT JOIN wall_reactions AS reactions ON reactions.submission_id = submissions.id
-        GROUP BY
-          submissions.id,
-          submissions.body,
-          submissions.admin_note,
-          submissions.status,
-          submissions.pinned,
-          submissions.created_at,
-          submissions.reviewed_at,
-          submissions.published_at
-        ORDER BY submissions.created_at DESC
-        LIMIT 200
-      `);
-  return result.rows.map(mapSubmission);
+  const rides = board === "uber";
+  const cursor = Number(params.get("before"));
+  const filter = `($1::text IS NULL OR status=$1) AND strpos(lower(concat_ws(' ',body,admin_note${rides ? ",reviewer_name" : ""})),lower($2))>0`;
+  const table = rides ? "ride_reviews" : "wall_submissions";
+  const { rows } = await db.query<
+    SubmissionRow & { reviewer_name: string | null; stars: number; total: number }
+  >(
+    `
+ WITH page AS (SELECT id,body,admin_note,status,pinned,created_at,reviewed_at,published_at${rides ? ",reviewer_name,stars" : ""} FROM ${table}
+ WHERE ${filter} AND ($3::bigint IS NULL OR id<$3) ORDER BY id DESC LIMIT 26)
+ SELECT p.*, (SELECT count(*)::int FROM ${table} WHERE ${filter}) AS total
+ ${rides ? "" : ", (SELECT count(*) FROM wall_reactions WHERE submission_id=p.id) AS reaction_count"}
+ FROM page p ORDER BY id DESC`,
+    [
+      status ?? null,
+      (params.get("q") ?? "").trim().slice(0, 160),
+      Number.isSafeInteger(cursor) && cursor > 0 ? cursor : null,
+    ],
+  );
+  const submissions = rows.slice(0, 25).map((row) => ({
+    ...mapSubmission(row),
+    ...(rides ? { reviewerName: row.reviewer_name, stars: row.stars } : {}),
+  }));
+  return {
+    submissions,
+    total: rows[0]?.total ?? 0,
+    next: rows.length > 25 ? submissions.at(-1)?.id : null,
+  };
 }
 
 export async function clearWallReactions(submissionId: number) {

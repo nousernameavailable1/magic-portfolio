@@ -1,10 +1,15 @@
-.desktopPreview { display: none; }
+@use "./breakpoints.scss" as breakpoints;
+
+.card { gap: 0 !important; border: 1px solid var(--neutral-alpha-medium); border-radius: 0.85rem; background: color-mix(in srgb, var(--neutral-on-background-strong) 3%, var(--page-background)); }
+.carousel { border-radius: 0.8rem 0.8rem 0 0; overflow: hidden; }
+.content { padding: 2rem !important; gap: 3rem !important; }
+.title, .details { min-width: 0; }
+.title h2 { font-size: clamp(1.6rem, 2.5vw, 2.5rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.15; }
+.details { line-height: 1.8; }
+.actions { padding-top: 0.6rem; gap: 1.5rem !important; }
+.action { color: var(--public-accent); }
 
 .card .desktopPreview {
-  --home-ink: var(--neutral-on-background-strong);
-  --home-muted: var(--neutral-on-background-weak);
-  --home-line: var(--neutral-alpha-medium);
-  --home-accent: var(--public-accent, #a3bce8);
   display: block;
   width: 100%;
   padding: 0;
@@ -14,42 +19,26 @@
 .card:has(> .desktopPreview) { overflow: hidden; }
 .desktopPreview > div { margin: 0; max-width: none; }
 .desktopPreview > div > div { border: 0; border-radius: 0; box-shadow: none; }
-.card .mobileCarousel { display: none; }
 
-
-@media (max-width: 48rem) {
-  .card {
-    background: color-mix(in srgb, var(--surface-background) 72%, transparent);
-    border: 1px solid var(--neutral-border-medium);
-    border-radius: 1.2rem;
-    gap: 0 !important;
-    overflow: hidden;
-  }
-
+@include breakpoints.s {
+  .card {overflow:hidden;}
   .carousel {
     border-bottom: 1px solid var(--neutral-border-medium);
     border-radius: 0 !important;
   }
 
-  .content {
-    gap: 1rem !important;
-    padding: 1rem !important;
-  }
-
-  .title,
-  .details {
-    min-width: 0;
-    width: 100%;
-  }
+  .content { padding: 1.25rem !important; gap: 1rem !important; }
+  .title, .details { width: 100%; }
 
   .title h2 {
-    line-height: 1.2;
+    font-size: 1.65rem;
     overflow-wrap: anywhere;
   }
 
   .actions {
     display: grid !important;
-    gap: 0.5rem !important;
+    gap: 0.6rem !important;
+    padding-top: 0.25rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
@@ -58,7 +47,8 @@
     align-items: center;
     background: var(--neutral-alpha-weak);
     border: 1px solid var(--neutral-border-medium);
-    border-radius: 0.8rem;
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
     justify-content: center;
     min-height: var(--mobile-touch-target, 3rem);
     padding: 0.65rem 0.75rem;
@@ -75,23 +65,4 @@
   .actions {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.card { gap: 0 !important; border: 1px solid var(--neutral-alpha-medium); border-radius: 0.85rem; background: color-mix(in srgb, var(--neutral-on-background-strong) 3%, var(--page-background)); }
-.carousel { border-radius: 0.8rem 0.8rem 0 0; overflow: hidden; }
-.content { padding: 2rem !important; gap: 3rem !important; }
-.title, .details { min-width: 0; }
-.title h2 { font-size: clamp(1.6rem, 2.5vw, 2.5rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.15; }
-.details { line-height: 1.8; }
-.actions { padding-top: 0.6rem; gap: 1.5rem !important; }
-.action { color: var(--public-accent); }
-
-
-// Responsive composition for the shared public design.
-
-@media (max-width: 48rem) {
-  .content { padding: 1.25rem !important; gap: 1rem !important; }
-  .title h2 { font-size: 1.65rem; }
-  .actions { padding-top: 0.25rem; gap: 0.6rem !important; }
-  .action { border-radius: 0.5rem; font-size: 0.85rem; }
 }

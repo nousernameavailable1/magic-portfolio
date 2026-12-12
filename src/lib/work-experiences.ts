@@ -1,9 +1,9 @@
 import "server-only";
 import { resolveAboutImages } from "@/lib/about-images";
 
-import { database } from "@/lib/database";
 import { type WorkExperience, defaultWorkExperiences } from "@/lib/work-experience-data";
 import { cache } from "react";
+import { getCollection } from "./about-api";
 
 const STORE_KEY = "about.workExperiences";
 
@@ -48,34 +48,17 @@ function parseStoredExperiences(value: string | undefined) {
   }
 }
 
-export async function getStoredWorkExperiences() {
-  const db = await database();
-  const result = await db.query<{ value: string }>("SELECT value FROM site_text WHERE key = $1", [
-    STORE_KEY,
-  ]);
-  return parseStoredExperiences(result.rows[0]?.value).map((experience) => ({
+export const getStoredWorkExperiences = getCollection(STORE_KEY, (value) => {
+  return parseStoredExperiences(value).map((experience) => ({
     ...experience,
     images: resolveAboutImages(experience.images),
   }));
-}
+});
 
 export const getWorkExperiences = cache(async () => {
   try {
-    return await getStoredWorkExperiences();
+    return (await getStoredWorkExperiences()).items;
   } catch {
     return copyDefaults();
   }
 });
-
-export async function saveWorkExperiences(experiences: WorkExperience[]) {
-  const db = await database();
-  await db.query(
-    `
-      INSERT INTO site_text (key, value)
-      VALUES ($1, $2)
-      ON CONFLICT (key) DO UPDATE
-      SET value = EXCLUDED.value, updated_at = NOW()
-    `,
-    [STORE_KEY, JSON.stringify(experiences)],
-  );
-}

@@ -1,28 +1,16 @@
-import { randomUUID } from "node:crypto";
+import { aboutHandlers } from "@/lib/about-api";
 import {
   TECHNICAL_SKILL_LIMITS,
   type TechnicalSkillInput,
   technicalIconNames,
 } from "@/lib/about-section-data";
-import { getStoredTechnicalSkills, saveTechnicalSkills } from "@/lib/about-sections";
-import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
-import { revalidatePath } from "next/cache";
-import { type NextRequest, NextResponse } from "next/server";
+import { getStoredTechnicalSkills } from "@/lib/about-sections";
 
 export const runtime = "nodejs";
-
-function isAuthorized(request: NextRequest) {
-  return isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
-}
-
-function unauthorized() {
-  return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-}
 
 function validId(value: unknown): value is string {
   return typeof value === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
 }
-
 function parseInput(payload: unknown): { input?: TechnicalSkillInput; error?: string } {
   if (!payload || typeof payload !== "object") return { error: "Invalid technical skill." };
   const candidate = payload as Record<string, unknown>;
@@ -73,71 +61,10 @@ function parseInput(payload: unknown): { input?: TechnicalSkillInput; error?: st
   return { input };
 }
 
-export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
-  try {
-    return NextResponse.json({ skills: await getStoredTechnicalSkills() });
-  } catch {
-    return NextResponse.json({ error: "Technical skills are unavailable." }, { status: 503 });
-  }
-}
-
-export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
-  const parsed = parseInput(await request.json().catch(() => null));
-  if (!parsed.input) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  try {
-    const skills = await getStoredTechnicalSkills();
-    const skill = { id: randomUUID(), ...parsed.input, images: [] };
-    await saveTechnicalSkills([...skills, skill]);
-    revalidatePath("/about");
-    return NextResponse.json({ skill }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Could not create this technical skill." }, { status: 503 });
-  }
-}
-
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
-  const payload = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!validId(payload?.id)) {
-    return NextResponse.json({ error: "Invalid technical skill." }, { status: 400 });
-  }
-  const parsed = parseInput(payload);
-  if (!parsed.input) return NextResponse.json({ error: parsed.error }, { status: 400 });
-  try {
-    const skills = await getStoredTechnicalSkills();
-    const index = skills.findIndex((skill) => skill.id === payload.id);
-    if (index === -1) {
-      return NextResponse.json({ error: "Technical skill not found." }, { status: 404 });
-    }
-    const skill = { ...skills[index], ...parsed.input };
-    await saveTechnicalSkills(
-      skills.map((item, itemIndex) => (itemIndex === index ? skill : item)),
-    );
-    revalidatePath("/about");
-    return NextResponse.json({ skill });
-  } catch {
-    return NextResponse.json({ error: "Could not save this technical skill." }, { status: 503 });
-  }
-}
-
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
-  const id = request.nextUrl.searchParams.get("id");
-  if (!validId(id)) {
-    return NextResponse.json({ error: "Invalid technical skill." }, { status: 400 });
-  }
-  try {
-    const skills = await getStoredTechnicalSkills();
-    const updated = skills.filter((skill) => skill.id !== id);
-    if (updated.length === skills.length) {
-      return NextResponse.json({ error: "Technical skill not found." }, { status: 404 });
-    }
-    await saveTechnicalSkills(updated);
-    revalidatePath("/about");
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Could not delete this technical skill." }, { status: 503 });
-  }
-}
+export const { GET, POST, PATCH, DELETE } = aboutHandlers(
+  "skills",
+  "skill",
+  getStoredTechnicalSkills,
+  parseInput,
+  { images: [] },
+);

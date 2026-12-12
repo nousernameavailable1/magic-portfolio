@@ -20,7 +20,7 @@ import {
   rideInvoiceDocument,
   rideInvoiceNoteLimit,
 } from "@/lib/ride-invoice-template";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import styles from "./invoice-manager.module.scss";
 
 const blankItem = { description: "", quantity: "1", unitPrice: "" };
@@ -75,11 +75,13 @@ function DiscountFields({
 
 export function InvoiceEditor({
   initialDocument,
+  onDirtyChange,
   senderName,
   busy,
   onSave,
   rideTemplate,
 }: {
+  onDirtyChange?: (dirty: boolean) => void;
   initialDocument?: InvoiceDocument;
   senderName: string;
   busy: boolean;
@@ -95,6 +97,10 @@ export function InvoiceEditor({
     includeRating: rideTemplate?.includeRating ?? true,
     discounts: rideTemplate?.discounts ?? defaultRideDiscounts,
   }));
+  const initial = useRef(JSON.stringify(form));
+  useEffect(() => {
+    onDirtyChange?.(JSON.stringify(form) !== initial.current);
+  }, [form, onDirtyChange]);
   const [previewStars, setPreviewStars] = useState(4);
   const [itemIds, setItemIds] = useState(() => form.items.map((_, index) => index));
   const nextItemId = useRef(itemIds.length);

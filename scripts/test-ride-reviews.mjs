@@ -67,6 +67,17 @@ test("ride templates keep legacy discounts and calculate one discount per rating
     assert.equal(rideInvoiceDocument(legacy, "Rider", stars).total, 2250);
   }
 
+  for (const count of [32, 33, 50]) {
+    const items = Array.from({ length: count }, (_, i) => ({
+      description: `Legacy ${i}`,
+      quantity: "1",
+      unitPrice: "1.00",
+    }));
+    const parsed = parseRideInvoiceTemplate({ ...defaults, items });
+    assert.equal(parsed.items.length, 50);
+    assert.equal(parsed.items[count - 1].description, `Legacy ${count - 1}`);
+  }
+
   const customized = parseRideInvoiceTemplate({
     ...defaults,
     discounts: {
@@ -102,13 +113,9 @@ test("public history queries approved Uber reviews and maps driver replies", asy
     "@/lib/database": {
       database: async () => ({
         query: async (sql, params) => {
-          assert.match(sql, /FROM ride_reviews WHERE .*status = \$1/);
-          assert.match(sql, /ORDER BY pinned DESC, published_at DESC/);
-          assert.deepEqual(Array.from(params), [
-            "approved",
-            RIDE_REVIEWS_PER_PAGE,
-            RIDE_REVIEWS_PER_PAGE,
-          ]);
+          assert.match(sql, /FROM ride_reviews WHERE status='approved'/);
+          assert.match(sql, /ORDER BY pinned DESC,\s*published_at DESC,\s*id DESC/);
+          assert.deepEqual(Array.from(params), [RIDE_REVIEWS_PER_PAGE, RIDE_REVIEWS_PER_PAGE]);
           return {
             rows: [
               {
@@ -205,7 +212,10 @@ for (const example of [
       "@/lib/invoice-document": invoiceDocument,
       "@/lib/wall": wall,
       "@/lib/ride-invoices": rideInvoices,
-      "@/lib/public-routes": { isPublicRouteLocked: async () => false },
+      "@/lib/public-routes": {
+        getRoutePolicy: async () => ({}),
+        accessFor: () => ({ enabled: true, locked: false }),
+      },
       "@/lib/rate-limit": { isRideReviewRateLimited: () => false },
       "@/resources/content": { person: { name: "The driver" } },
       "next/headers": { headers: async () => new Headers() },
@@ -236,3 +246,40 @@ for (const example of [
     }
   });
 }
+
+test("receipt retries recover the original invoice only for an identical review", async () => {
+  const original = ["receipt", "Alex", 4, "Smooth ride"];
+  let rolledBack = false;
+  const client = {
+    release() {},
+    async query(sql, values) {
+      if (sql === "ROLLBACK") rolledBack = true;
+      if (sql.includes("LEFT JOIN invoices")) {
+        assert.match(sql, /IS NOT DISTINCT FROM/);
+        return {
+          rows: original.every((v, i) => v === values[i])
+            ? [{ status: "approved", invoice_token: "original" }]
+            : [],
+        };
+      }
+      return { rows: [] };
+    },
+  };
+  const { saveRideRating, ReceiptConflict } = load("../src/lib/ride-invoices.ts", {
+    "./database": { database: async () => ({ connect: async () => client }) },
+  });
+  const input = {
+    receipt: "receipt",
+    name: "Alex",
+    stars: 4,
+    body: "Smooth ride",
+    driver: "Driver",
+    publishImmediately: false,
+  };
+  assert.equal((await saveRideRating(input)).invoiceToken, "original");
+  for (const change of [{ stars: 3 }, { body: "Changed" }, { name: null }]) {
+    rolledBack = false;
+    await assert.rejects(saveRideRating({ ...input, ...change }), ReceiptConflict);
+    assert.ok(rolledBack);
+  }
+});

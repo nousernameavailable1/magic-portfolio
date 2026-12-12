@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { hostAgent } from "@/lib/host-agent";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -9,8 +10,8 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function handle(request: NextRequest, operation: "status" | "update") {
-  if (!isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)) {
+async function handle(request: NextRequest, operation: "status" | "progress" | "update") {
+  if (!(await isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
     return json({ error: "Unauthorized." }, 401);
   }
   if (request.nextUrl.search) return json({ error: "Parameters are not accepted." }, 400);
@@ -57,8 +58,10 @@ async function handle(request: NextRequest, operation: "status" | "update") {
 }
 
 export async function GET(request: NextRequest) {
-  return handle(request, "status");
+  return handle(request, request.headers.get("x-host-view") === "progress" ? "progress" : "status");
 }
-export async function POST(request: NextRequest) {
+async function post(request: NextRequest) {
   return handle(request, "update");
 }
+
+export const POST = auditMutation("admin.host.post", post);

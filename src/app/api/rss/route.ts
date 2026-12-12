@@ -1,7 +1,7 @@
 import { PAGE_SESSION_COOKIE, isValidPageSession } from "@/lib/page-auth";
-import { isPublicRouteLocked } from "@/lib/public-routes";
+import { accessFor, getRoutePolicy } from "@/lib/public-routes";
 import { baseURL, blog, person } from "@/resources";
-import { getBlogPosts } from "@/utils/utils";
+import { listPosts } from "@/utils/utils";
 import { type NextRequest, NextResponse } from "next/server";
 
 function escapeXml(value: string) {
@@ -22,19 +22,15 @@ function toCdata(value: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const blogIsLocked = await isPublicRouteLocked("/blog");
-  const hasPageSession = isValidPageSession(request.cookies.get(PAGE_SESSION_COOKIE)?.value);
-  if (blogIsLocked && !hasPageSession) {
-    return NextResponse.json({ error: "Password required." }, { status: 401 });
-  }
-
-  const posts = getBlogPosts();
-
-  // Sort posts by date (newest first)
-  const sortedPosts = posts.sort((a, b) => {
-    return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
-  });
-
+  const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+  const policy = await getRoutePolicy().catch(() => null);
+  if (!policy) return new NextResponse(null, { status: 503, headers });
+  const access = accessFor(policy, "/blog");
+  if (!access.enabled) return new NextResponse(null, { status: 404, headers });
+  const session = isValidPageSession(request.cookies.get(PAGE_SESSION_COOKIE)?.value);
+  if (access.locked && !session)
+    return NextResponse.json({ error: "Password required." }, { status: 401, headers });
+  const sortedPosts = listPosts("blog", policy, session);
   // Generate RSS XML
   const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -61,7 +57,6 @@ export async function GET(request: NextRequest) {
       <guid>${baseURL}/blog/${post.slug}</guid>
       <pubDate>${new Date(post.metadata.publishedAt).toUTCString()}</pubDate>
       <description>${toCdata(post.metadata.summary)}</description>
-      ${post.metadata.image ? `<enclosure url="${escapeXml(`${baseURL}${post.metadata.image}`)}" type="image/jpeg" />` : ""}
       ${post.metadata.tag ? `<category>${escapeXml(post.metadata.tag)}</category>` : ""}
       <author>${escapeXml(person.email || "noreply@example.com")} (${escapeXml(person.name)})</author>
     </item>`,
@@ -74,7 +69,7 @@ export async function GET(request: NextRequest) {
   return new NextResponse(rssXml, {
     headers: {
       "Content-Type": "application/xml",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+      ...headers,
     },
   });
 }

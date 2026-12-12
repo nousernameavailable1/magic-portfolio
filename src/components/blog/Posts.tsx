@@ -1,4 +1,4 @@
-import { getBlogPosts } from "@/utils/utils";
+import { getListings } from "@/utils/utils";
 import { Grid } from "@once-ui-system/core";
 import Post from "./Post";
 import styles from "./Posts.module.scss";
@@ -11,24 +11,14 @@ interface PostsProps {
   exclude?: string[];
 }
 
-export function Posts({
+export async function Posts({
   range,
   columns = "1",
   thumbnail = false,
   exclude = [],
   direction,
 }: PostsProps) {
-  let allBlogs = getBlogPosts();
-
-  // Exclude by slug (exact match)
-  if (exclude.length) {
-    allBlogs = allBlogs.filter((post) => !exclude.includes(post.slug));
-  }
-
-  const sortedBlogs = allBlogs.sort((a, b) => {
-    return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
-  });
-
+  const sortedBlogs = (await getListings("blog")).filter((post) => !exclude?.includes(post.slug));
   const displayedBlogs = range
     ? sortedBlogs.slice(range[0] - 1, range.length === 2 ? range[1] : sortedBlogs.length)
     : sortedBlogs;
@@ -45,7 +35,20 @@ export function Posts({
           gap="16"
         >
           {displayedBlogs.map((post) => (
-            <Post key={post.slug} post={post} thumbnail={thumbnail} direction={direction} />
+            <Post
+              key={post.slug}
+              post={{
+                slug: post.slug,
+                metadata: {
+                  title: post.metadata.title,
+                  image: post.metadata.image,
+                  tag: post.metadata.tag,
+                  publishedAt: post.metadata.publishedAt,
+                },
+              }}
+              thumbnail={thumbnail}
+              direction={direction}
+            />
           ))}
         </Grid>
       )}

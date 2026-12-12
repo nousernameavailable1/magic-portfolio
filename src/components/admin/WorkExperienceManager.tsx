@@ -1,12 +1,13 @@
 "use client";
+import { useCollectionEditor } from "./useCollectionEditor";
 
 import {
   WORK_EXPERIENCE_LIMITS,
   type WorkExperience,
   type WorkExperienceInput,
 } from "@/lib/work-experience-data";
-import { Button, Input, Text, Textarea, useToast } from "@once-ui-system/core";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Button, Input, Text, Textarea } from "@once-ui-system/core";
+import { useState } from "react";
 import styles from "./work-experience-manager.module.scss";
 
 type WorkExperienceManagerProps = {
@@ -34,85 +35,31 @@ function createAchievementKeys(count: number) {
 }
 
 export function WorkExperienceManager({ onDirtyChange }: WorkExperienceManagerProps) {
-  const [experiences, setExperiences] = useState<WorkExperience[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<WorkExperienceInput>(emptyDraft);
   const [achievementKeys, setAchievementKeys] = useState(["new-achievement"]);
-  const [loading, setLoading] = useState(true);
-  const [busyAction, setBusyAction] = useState<"save" | "delete" | null>(null);
-  const { addToast } = useToast();
-  const addToastRef = useRef(addToast);
-  addToastRef.current = addToast;
-
-  const selectedExperience = experiences.find((experience) => experience.id === selectedId) ?? null;
-  const creating = selectedId === null;
-  const dirty = selectedExperience
-    ? JSON.stringify(draft) !== JSON.stringify(toDraft(selectedExperience))
-    : JSON.stringify(draft) !== JSON.stringify(emptyDraft);
-
-  const replaceDraft = useCallback((experience: WorkExperience | null) => {
-    const nextDraft = experience ? toDraft(experience) : emptyDraft;
-    setDraft(nextDraft);
-    setAchievementKeys(createAchievementKeys(nextDraft.achievements.length));
-  }, []);
-
-  const loadExperiences = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/admin/work-experience", { cache: "no-store" });
-      const data = (await response.json()) as {
-        experiences?: WorkExperience[];
-        error?: string;
-      };
-      if (!response.ok || !data.experiences) throw new Error(data.error);
-      const first = data.experiences[0] ?? null;
-      setExperiences(data.experiences);
-      setSelectedId(first?.id ?? null);
-      replaceDraft(first);
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not load work experience.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [replaceDraft]);
-
-  useEffect(() => {
-    void loadExperiences();
-  }, [loadExperiences]);
-
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
-
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const protectDraft = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", protectDraft);
-    return () => window.removeEventListener("beforeunload", protectDraft);
-  }, [dirty]);
-
-  const confirmDiscard = () =>
-    !dirty || window.confirm("Discard your unsaved work experience changes?");
-
-  const selectExperience = (experience: WorkExperience) => {
-    if (busyAction || !confirmDiscard()) return;
-    setSelectedId(experience.id);
-    replaceDraft(experience);
-  };
-
-  const startNew = () => {
-    if (busyAction || !confirmDiscard()) return;
-    setSelectedId(null);
-    replaceDraft(null);
-  };
-
+  const {
+    items: experiences,
+    selected: selectedExperience,
+    selectedId,
+    draft,
+    setDraft,
+    creating,
+    dirty,
+    loading,
+    busyAction,
+    replaceDraft,
+    select: selectExperience,
+    startNew,
+    save: saveExperience,
+    remove: deleteExperience,
+  } = useCollectionEditor(
+    "/api/admin/work-experience",
+    "experiences",
+    "experience",
+    emptyDraft,
+    toDraft,
+    onDirtyChange,
+    (next) => setAchievementKeys(createAchievementKeys(next.achievements.length)),
+  );
   const updateAchievement = (index: number, value: string) => {
     setDraft((current) => ({
       ...current,
@@ -132,74 +79,6 @@ export function WorkExperienceManager({ onDirtyChange }: WorkExperienceManagerPr
     setAchievementKeys((current) =>
       current.filter((_, achievementIndex) => achievementIndex !== index),
     );
-  };
-
-  const saveExperience = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusyAction("save");
-    try {
-      const response = await fetch("/api/admin/work-experience", {
-        method: creating ? "POST" : "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(creating ? draft : { id: selectedId, ...draft }),
-      });
-      const data = (await response.json()) as { experience?: WorkExperience; error?: string };
-      if (!response.ok || !data.experience) throw new Error(data.error);
-
-      const saved = data.experience;
-      setExperiences((current) => {
-        if (creating) return [...current, saved];
-        return current.map((experience) => (experience.id === saved.id ? saved : experience));
-      });
-      setSelectedId(saved.id);
-      replaceDraft(saved);
-      addToastRef.current({
-        variant: "success",
-        message: creating ? "Work experience added." : "Work experience saved.",
-      });
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not save work experience.",
-      });
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const deleteExperience = async () => {
-    if (
-      !selectedExperience ||
-      !window.confirm(`Delete “${selectedExperience.company}”? This cannot be undone.`)
-    ) {
-      return;
-    }
-    setBusyAction("delete");
-    try {
-      const response = await fetch(
-        `/api/admin/work-experience?id=${encodeURIComponent(selectedExperience.id)}`,
-        { method: "DELETE" },
-      );
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error);
-
-      const selectedIndex = experiences.findIndex(
-        (experience) => experience.id === selectedExperience.id,
-      );
-      const remaining = experiences.filter((experience) => experience.id !== selectedExperience.id);
-      const next = remaining[Math.min(selectedIndex, remaining.length - 1)] ?? null;
-      setExperiences(remaining);
-      setSelectedId(next?.id ?? null);
-      replaceDraft(next);
-      addToastRef.current({ variant: "success", message: "Work experience deleted." });
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not delete work experience.",
-      });
-    } finally {
-      setBusyAction(null);
-    }
   };
 
   const validAchievements = draft.achievements.every(

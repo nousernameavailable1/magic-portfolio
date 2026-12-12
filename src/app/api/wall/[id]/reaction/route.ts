@@ -1,5 +1,4 @@
-import { PAGE_SESSION_COOKIE, isValidPageSession } from "@/lib/page-auth";
-import { isPublicRouteLocked } from "@/lib/public-routes";
+import { denyPublicRequest } from "@/lib/public-api";
 import { isReactionRateLimited } from "@/lib/rate-limit";
 import { toggleWallReaction } from "@/lib/wall";
 import { getReactionVisitor, setReactionVisitorCookie } from "@/lib/wall-reaction-visitor";
@@ -7,15 +6,9 @@ import { type NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-async function hasWallAccess(request: NextRequest) {
-  if (!(await isPublicRouteLocked("/wall"))) return true;
-  return isValidPageSession(request.cookies.get(PAGE_SESSION_COOKIE)?.value);
-}
-
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (!(await hasWallAccess(request))) {
-    return NextResponse.json({ error: "Password required." }, { status: 401 });
-  }
+  const denied = await denyPublicRequest(request, "/wall");
+  if (denied) return denied;
 
   const { id: rawId } = await context.params;
   const id = Number(rawId);
@@ -23,7 +16,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({ error: "Invalid message." }, { status: 400 });
   }
 
-  if (isReactionRateLimited(request.headers.get("x-forwarded-for"))) {
+  if (await isReactionRateLimited(request.headers.get("x-forwarded-for"))) {
     return NextResponse.json({ error: "Please slow down before reacting again." }, { status: 429 });
   }
 

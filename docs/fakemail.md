@@ -89,9 +89,13 @@ docker compose pull portfolio
 docker compose up -d portfolio fakemail-cleanup
 ```
 
-Recreating the service applies the environment changes; `docker compose restart`
-alone does not. Keep the cleanup service running: it removes expired forwarding rules
-every five minutes. The application does not provision or verify Cloudflare DNS.
+Recreate the service to apply the new environment. The cleanup worker checks
+every minute, leasing up to 12 jobs per batch and running at most four requests
+concurrently. An outage or backlog can delay expiration. The dashboard shows the
+number of records awaiting cleanup. Failed jobs retry with increasing delays up
+to an hour. Unconfirmed creations are reconciled by their unique rule name and
+exact destination address. A mismatched rule remains pending for review.
+Cloudflare DNS must be configured separately.
 
 ## Existing aliases and verification
 
@@ -107,5 +111,5 @@ Once DNS and deployment are ready:
 2. Create a test alias and send to it from a different mailbox. Confirm it arrives
    in your verified destination inbox.
 3. Delete it, then send a fresh message and confirm it is no longer forwarded.
-4. Test a one-hour alias after expiry plus the five-minute cleanup interval.
+4. Test a one-hour alias after expiry and check that the cleanup backlog drains.
 5. Confirm a normal personal `@kadli.org` address still receives mail in iCloud.

@@ -15,6 +15,10 @@ or assign unprofiled update services a dependency on the bridge.
 
 ## Migrate the existing two-file installation
 
+Follow the [database upgrade guide](database.md) when merging the new services.
+Provision the database roles with `docker compose --project-name portfolio-site run --rm bootstrap`
+before starting the new website.
+
 Wait until any in-progress admin deployment has finished. Save the example as
 `docker-compose.yml`, retaining the old `docker-compose.host.yml` until migration
 has succeeded. Keep `.env` unchanged, with:

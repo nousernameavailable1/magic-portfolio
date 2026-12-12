@@ -1,8 +1,5 @@
-.caseStudy { display: none; }
-.original, .passthrough { display: contents; }
-
 .root { max-width: 76rem !important; }
-.original { display: none; }
+
 .caseStudy {
   --accent: var(--public-accent, #a3bce8);
   --ink: var(--neutral-on-background-strong);

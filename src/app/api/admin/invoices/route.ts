@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { InvoiceValidationError, parseInvoice } from "@/lib/invoice-document";
 import { createInvoice, listInvoices } from "@/lib/invoices";
 import { type NextRequest, NextResponse } from "next/server";
@@ -8,20 +9,21 @@ function isAuthorized(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  if (!(await isAuthorized(request)))
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   try {
-    return NextResponse.json(
-      { invoices: await listInvoices() },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return NextResponse.json(await listInvoices(request.nextUrl.searchParams), {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch {
     return NextResponse.json({ error: "Invoices are unavailable." }, { status: 503 });
   }
 }
 
-export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+async function post(request: NextRequest) {
+  if (!(await isAuthorized(request)))
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   try {
     const document = parseInvoice(await request.json().catch(() => null));
@@ -33,3 +35,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not save the draft." }, { status: 503 });
   }
 }
+
+export const POST = auditMutation("admin.invoices.post", post);

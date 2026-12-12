@@ -1,5 +1,12 @@
+x-logging: &logs
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "3"
+
 services:
   portfolio:
+    logging: *logs
     image: ghcr.io/nousernameavailable1/magic-portfolio:latest
     container_name: magic-portfolio
     restart: unless-stopped
@@ -10,8 +17,9 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: portfolio
-      DB_USER: portfolio
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_USER: portfolio_app
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      PAGE_SESSION_SECRET: ${PAGE_SESSION_SECRET:?Set PAGE_SESSION_SECRET}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
@@ -25,13 +33,48 @@ services:
     # networks:
     #   - default
     #   - host_control
+    healthcheck:
+      test: ["CMD", "node", "scripts/readiness.mjs"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 25s
     expose:
       - "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Provision once with "docker compose run --rm bootstrap" before the first upgrade.
+  bootstrap:
+    logging: *logs
+    profiles: [setup]
+    image: ghcr.io/nousernameavailable1/magic-portfolio:latest
+    command: ["node", "scripts/bootstrap-db.mjs"]
+    environment:
+      DB_HOST: db
+      DB_NAME: portfolio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    logging: *logs
+    image: ghcr.io/nousernameavailable1/magic-portfolio:latest
+    command: ["node", "scripts/migrate.mjs"]
+    environment:
+      DB_HOST: db
+      DB_NAME: portfolio
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD}
     depends_on:
       db:
         condition: service_healthy
 
   fakemail-cleanup:
+    logging: *logs
     image: curlimages/curl:8.21.0
     container_name: magic-portfolio-fakemail-cleanup
     restart: unless-stopped
@@ -42,15 +85,17 @@ services:
     command:
       - |
         while true; do
-          curl --fail --silent --show-error \
+          if [ -z "$$FAKEMAIL_CLEANUP_SECRET" ]; then sleep 3600; continue; fi
+          curl --max-time 65 --fail --silent --show-error \
             --header "Authorization: Bearer $$FAKEMAIL_CLEANUP_SECRET" \
             http://portfolio:3000/api/internal/fakemail/cleanup || true
-          sleep 300
+          sleep 60
         done
     depends_on:
       - portfolio
 
   db:
+    logging: *logs
     image: postgres:16-alpine
     container_name: portfolio-postgres
     restart: unless-stopped
@@ -78,6 +123,7 @@ services:
       start_period: 10s
 
   caddy:
+    logging: *logs
     image: caddy:2-alpine
     container_name: portfolio-caddy
     restart: unless-stopped

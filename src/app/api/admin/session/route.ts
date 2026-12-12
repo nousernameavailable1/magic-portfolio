@@ -4,24 +4,25 @@ import {
   createAdminSession,
   isValidAdminPassword,
   isValidAdminUsername,
+  revokeAdminSession,
 } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { isLoginRateLimited } from "@/lib/rate-limit";
+import { readObject } from "@/lib/request-body";
 import { clearVisitorCookie, getExistingVisitorId, removeVisitor } from "@/lib/visitor-analytics";
 import { type NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-export async function POST(request: NextRequest) {
-  if (isLoginRateLimited(request.headers.get("x-forwarded-for"), "admin")) {
+async function post(request: NextRequest) {
+  if (await isLoginRateLimited(request.headers.get("x-forwarded-for"), "admin")) {
     return NextResponse.json(
       { error: "Too many login attempts. Try again in 15 minutes." },
       { status: 429, headers: { "Retry-After": "900", "Cache-Control": "no-store" } },
     );
   }
-  const payload = (await request.json().catch(() => null)) as {
-    username?: unknown;
-    password?: unknown;
-  } | null;
+  const payload = await readObject(request);
+  if (payload instanceof Response) return payload;
   const username = typeof payload?.username === "string" ? payload.username : "";
   const password = typeof payload?.password === "string" ? payload.password : "";
 
@@ -29,9 +30,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
   }
 
-  const session = createAdminSession();
+  const session = await createAdminSession().catch(() => null);
   if (!session) {
-    return NextResponse.json({ error: "Admin authentication is not configured." }, { status: 503 });
+    return NextResponse.json({ error: "Admin authentication is unavailable." }, { status: 503 });
   }
 
   const response = NextResponse.json({ ok: true });
@@ -50,8 +51,17 @@ export async function POST(request: NextRequest) {
   return response;
 }
 
-export async function DELETE() {
+async function remove(request: NextRequest) {
+  try {
+    await revokeAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+  } catch {
+    return NextResponse.json({ error: "Sign out failed. Retry shortly." }, { status: 503 });
+  }
   const response = NextResponse.json({ ok: true });
   response.cookies.set(ADMIN_SESSION_COOKIE, "", { ...adminSessionCookie, maxAge: 0 });
   return response;
 }
+
+export const POST = auditMutation("admin.session.post", post);
+
+export const DELETE = auditMutation("admin.session.delete", remove);

@@ -1,7 +1,9 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import {
   FakemailError,
   type FakemailExpiration,
+  cleanupBacklog,
   createFakemailAlias,
   deleteFakemailAlias,
   getActiveFakemailAliases,
@@ -28,20 +30,21 @@ function errorResponse(error: unknown, fallback: string) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+  if (!(await isAuthorized(request))) return unauthorized();
 
   try {
     return NextResponse.json({
       ...getFakemailSettings(),
-      aliases: await getActiveFakemailAliases(),
+      backlog: await cleanupBacklog(),
+      ...(await getActiveFakemailAliases(request.nextUrl.searchParams)),
     });
   } catch (error) {
     return errorResponse(error, "Fakemail aliases are unavailable.");
   }
 }
 
-export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function post(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const payload = (await request.json().catch(() => null)) as {
     expiresIn?: unknown;
@@ -71,8 +74,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function remove(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
 
   const id = request.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "An alias is required." }, { status: 400 });
@@ -84,3 +87,7 @@ export async function DELETE(request: NextRequest) {
     return errorResponse(error, "Could not delete the fakemail alias.");
   }
 }
+
+export const POST = auditMutation("admin.fakemail.post", post);
+
+export const DELETE = auditMutation("admin.fakemail.delete", remove);

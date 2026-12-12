@@ -4,6 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 
+import { PAGE_SESSION_COOKIE, isValidPageSession } from "@/lib/page-auth";
+import { accessFor, getRoutePolicy } from "@/lib/public-routes";
+import { cookies } from "next/headers";
+import { cache } from "react";
+
 export type Team = {
   name: string;
   role: string;
@@ -23,28 +28,28 @@ export type PostMetadata = {
   link?: string;
 };
 
-export type MDXPost = {
-  metadata: PostMetadata;
+type Collection = "blog" | "projects";
+export type PostSummary = {
   slug: string;
-  content: string;
+  metadata: Pick<PostMetadata, "title" | "image" | "tag" | "publishedAt">;
 };
+export type ProjectSummary = { slug: string; metadata: PostMetadata; hasContent: boolean };
 
-import { notFound } from "next/navigation";
-
-function getMDXFiles(dir: string) {
-  if (!fs.existsSync(dir)) {
-    notFound();
-  }
-
-  return fs.readdirSync(dir).filter((file) => path.extname(file) === ".mdx");
+// Keep both filesystem roots literal. An indirect directory lookup makes
+// Turbopack trace the entire repository into the standalone server.
+function getMDXFiles(collection: Collection) {
+  const entries =
+    collection === "blog"
+      ? fs.readdirSync(path.join(process.cwd(), "src/app/blog/posts"))
+      : fs.readdirSync(path.join(process.cwd(), "src/app/projects/projects"));
+  return entries.filter((file) => path.extname(file) === ".mdx");
 }
 
-function readMDXFile(filePath: string) {
-  if (!fs.existsSync(filePath)) {
-    notFound();
-  }
-
-  const rawContent = fs.readFileSync(filePath, "utf-8");
+function readMDXFile(collection: Collection, file: string) {
+  const rawContent =
+    collection === "blog"
+      ? fs.readFileSync(path.join(process.cwd(), "src/app/blog/posts", file), "utf8")
+      : fs.readFileSync(path.join(process.cwd(), "src/app/projects/projects", file), "utf8");
   const { data, content } = matter(rawContent);
 
   const metadata: PostMetadata = {
@@ -62,27 +67,47 @@ function readMDXFile(filePath: string) {
   return { metadata, content };
 }
 
-function getMDXData(dir: string): MDXPost[] {
-  const mdxFiles = getMDXFiles(dir);
-  return mdxFiles.map((file) => {
-    const { metadata, content } = readMDXFile(path.join(dir, file));
-    const slug = path.basename(file, path.extname(file));
+function makeIndex(collection: Collection) {
+  const posts = getMDXFiles(collection).map((file) => {
+    const { metadata, content } = readMDXFile(collection, file);
+    return { slug: path.basename(file, ".mdx"), metadata, hasContent: !!content.trim() };
+  });
+  return posts.sort(
+    (a, b) => Date.parse(b.metadata.publishedAt) - Date.parse(a.metadata.publishedAt),
+  );
+}
+const indexes = new Map<Collection, ProjectSummary[]>();
+const index = cache((collection: Collection) => {
+  if (process.env.NODE_ENV !== "production") return makeIndex(collection);
+  const posts = indexes.get(collection) ?? makeIndex(collection);
+  indexes.set(collection, posts);
+  return posts;
+});
 
-    return {
-      metadata,
-      slug,
-      content,
-    };
+export function listPosts(
+  collection: Collection,
+  policy: Awaited<ReturnType<typeof getRoutePolicy>>,
+  authorized: boolean,
+) {
+  return index(collection).filter(({ slug }) => {
+    const access = accessFor(policy, `/${collection}/${slug}`);
+    return access.listed && (!access.locked || authorized);
   });
 }
 
-const blogPostsDirectory = path.join(process.cwd(), "src", "app", "blog", "posts");
-const projectPostsDirectory = path.join(process.cwd(), "src", "app", "projects", "projects");
+export const getListings = cache(async (collection: Collection) => {
+  const session = (await cookies()).get(PAGE_SESSION_COOKIE)?.value;
+  return listPosts(collection, await getRoutePolicy(), isValidPageSession(session));
+});
 
-export function getBlogPosts() {
-  return getMDXData(blogPostsDirectory);
-}
-
-export function getProjectPosts() {
-  return getMDXData(projectPostsDirectory);
-}
+export const getArticle = cache(async (collection: Collection, slug: string) => {
+  const post = index(collection).find((p) => p.slug === slug);
+  if (!post) return;
+  const session = (await cookies()).get(PAGE_SESSION_COOKIE)?.value;
+  const access = accessFor(await getRoutePolicy(), `/${collection}/${slug}`);
+  if (!access.enabled || (access.locked && !isValidPageSession(session))) return;
+  return {
+    ...post,
+    content: readMDXFile(collection, `${post.slug}.mdx`).content,
+  };
+});

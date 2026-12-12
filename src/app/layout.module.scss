@@ -6,50 +6,9 @@
   min-width: 0;
 }
 
-// Route markers keep the desktop redesign scoped, including after client navigation.
-@media (min-width: 48.001rem) {
-  .siteBody:has([data-public-site]) > .siteBackground {
-    display: none;
-  }
-
-  .siteBody:has([data-public-site]) .siteMain {
-    padding: 0 clamp(2rem, 5vw, 6rem) 3rem !important;
-  }
-}
-
-@media (max-width: breakpoints.$s) {
-  .siteBody {
-    min-height: 100dvh !important;
-  }
-
-  .siteMain {
-    padding: var(--static-space-16) var(--mobile-gutter, 1rem) 0 !important;
-  }
-
-  .siteContent {
-    align-items: stretch;
-  }
-}
-
-
-  .siteBody:has([data-public-site]) {
-    --public-accent: #a3bce8;
-    --brand-on-background-medium: var(--public-accent);
-    --brand-on-background-strong: var(--public-accent);
-    --brand-on-background-weak: var(--public-accent);
-    --brand-border-strong: var(--public-accent);
-    --brand-border-medium: color-mix(in srgb, var(--public-accent) 32%, transparent);
-    --brand-alpha-weak: color-mix(in srgb, var(--public-accent) 6%, transparent);
-    --brand-alpha-medium: color-mix(in srgb, var(--public-accent) 12%, transparent);
-    --brand-background-strong: var(--public-accent);
-    --brand-on-solid-strong: #10151d;
-  }
-  :global([data-theme="light"]) .siteBody:has([data-public-site]) { --public-accent: #3b6094; --brand-on-solid-strong: #fff; }
-  .siteBody:has([data-public-site]) :is(a, button, input:is([type="checkbox"], [type="radio"], [type="file"])):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 4px; }
-// Admin uses the same muted blue palette as the public desktop pages.
-.siteBody:has([data-admin-site]) {
+// Both layouts share the same palette, spacing and keyboard focus cues.
+.siteBody:has([data-public-site], [data-admin-site]) {
   --public-accent: #a3bce8;
-  --admin-panel: color-mix(in srgb, var(--page-background) 94%, var(--neutral-on-background-strong));
   --brand-on-background-medium: var(--public-accent);
   --brand-on-background-strong: var(--public-accent);
   --brand-on-background-weak: var(--public-accent);
@@ -58,24 +17,43 @@
   --brand-alpha-weak: color-mix(in srgb, var(--public-accent) 6%, transparent);
   --brand-alpha-medium: color-mix(in srgb, var(--public-accent) 12%, transparent);
   --brand-background-strong: var(--public-accent);
-  --brand-solid-strong: var(--public-accent);
-  --brand-solid-medium: color-mix(in srgb, var(--public-accent) 85%, var(--page-background));
   --brand-on-solid-strong: #10151d;
+  --content-width: 76rem;
+  --section-space: clamp(3rem, 6vw, 5rem);
+  --caption-size: 0.75rem;
 }
-:global([data-theme="light"]) .siteBody:has([data-admin-site]) {
+
+:global([data-theme="light"]) .siteBody:has([data-public-site], [data-admin-site]) {
   --public-accent: #3b6094;
   --brand-on-solid-strong: #fff;
+}
+
+.siteBody:has([data-public-site], [data-admin-site]) :is(a, button, select, input:is([type="checkbox"], [type="radio"], [type="file"])):focus-visible {
+  outline: 2px solid var(--public-accent);
+  outline-offset: 3px;
+}
+
+.siteBody:has([data-public-site], [data-admin-site]) > .siteBackground,
+.siteBody:has([data-admin-site]) > .topSpacer {
+  display: none;
+}
+
+.siteBody:has([data-admin-site]) {
+  --admin-panel: color-mix(in srgb, var(--page-background) 94%, var(--neutral-on-background-strong));
+  --brand-solid-strong: var(--public-accent);
+  --brand-solid-medium: color-mix(in srgb, var(--public-accent) 85%, var(--page-background));
+}
+
+:global([data-theme="light"]) .siteBody:has([data-admin-site]) {
   --admin-panel: color-mix(in srgb, var(--page-background) 98%, var(--neutral-on-background-strong));
 }
-.siteBody:has([data-admin-site]) > .siteBackground,
-.siteBody:has([data-admin-site]) > .topSpacer { display: none; }
+
 .siteBody:has([data-admin-site]) .siteMain { padding: 0 !important; }
-.siteBody:has([data-admin-site]) :is(a, button, select, input:is([type="checkbox"], [type="radio"], [type="file"])):focus-visible { outline: 2px solid var(--public-accent); outline-offset: 3px; }
+.siteBody:has([data-public-site]) .siteMain { padding: 0 clamp(2rem, 5vw, 6rem) 3rem !important; }
 
-// Responsive composition for the shared public design.
-
-@media (max-width: 48rem) {
-  .siteBody:has([data-public-site]) > .siteBackground { display: none; }
-  .siteBody:has([data-public-site]) .siteMain { padding: 0 var(--mobile-gutter) 2rem !important; }
-  .siteContent { width: 100%; }
+@include breakpoints.s {
+  .siteBody { min-height: 100dvh !important; }
+  .siteMain { padding: var(--static-space-16) var(--mobile-gutter, 1rem) 0 !important; }
+  .siteContent { align-items: stretch; width: 100%; }
+  .siteBody:has([data-public-site]) .siteMain { padding: 0 var(--mobile-gutter, 1rem) 2rem !important; }
 }

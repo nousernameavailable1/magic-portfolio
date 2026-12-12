@@ -225,19 +225,26 @@ export function invoiceForm(document?: InvoiceDocument): InvoiceForm {
   };
 }
 
-export function invoiceMoney(amount: number, currency: Currency) {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
+const moneyFormats = new Map(
+  invoiceCurrencies.map((currency) => [
     currency,
-    currencyDisplay: "code",
-  }).format(amount / 100);
+    new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+    }),
+  ]),
+);
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+export function invoiceMoney(amount: number, currency: Currency) {
+  const formatter = moneyFormats.get(currency);
+  if (!formatter) throw new InvoiceValidationError("Unsupported currency.");
+  return formatter.format(amount / 100);
 }
 
 export function invoiceDate(value: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(value));
+  return dateFormat.format(new Date(value));
 }
 
 export function invoiceTotals(document: InvoiceDocument) {
@@ -258,7 +265,13 @@ export function invoiceTotals(document: InvoiceDocument) {
   ];
 }
 
-export function isInvoiceOverdue({ status, document }: InvoiceRecord, today: string) {
+export type AdminInvoiceSummary = Omit<InvoiceRecord, "document"> & {
+  document: Pick<
+    InvoiceDocument,
+    "title" | "sender" | "recipient" | "currency" | "issueDate" | "dueDate" | "total"
+  >;
+};
+export function isInvoiceOverdue({ status, document }: AdminInvoiceSummary, today: string) {
   return (
     (status === "issued" || status === "sent") &&
     Boolean(document.dueDate) &&

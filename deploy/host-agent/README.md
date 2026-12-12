@@ -89,6 +89,8 @@ There is no socket or deployment-directory mount to add to the site container.
 
 ### 3. Start the bridge, then deploy the updated site once
 
+Follow the [database upgrade guide](../../docs/database.md) before starting the new website.
+
 Wait for the GitHub workflow's **Publish bridge (AMD64 + ARM64)** job to finish on `main`.
 It publishes `ghcr.io/nousernameavailable1/magic-portfolio-host-bridge:latest` and
 a commit-SHA tag for Linux AMD64 and ARM64. Each architecture builds on a native
@@ -139,17 +141,22 @@ or controls updates; the VM only contacts the registry to download images.
 
 ## Behavior and deployment files
 
-- The button runs `docker compose pull`, then `docker compose up -d` against the
+- The button runs `docker compose pull`, then `docker compose up -d --wait --wait-timeout 150` against the
   configured site's `docker-compose.yml` and `.env`. It updates **all services in
   that file**, including database/proxy images whose tags have changed.
 - A failed pull prevents `up`. Overlapping requests are rejected. Each command has
   a 15-minute timeout. The site can disconnect briefly; the page polls and reconnects.
 - Job status survives site replacement and bridge restarts in a Docker volume.
   A bridge restart marks an unfinished job as interrupted; it does not retry it.
-  Success means Compose finished successfully, not that all services are healthy.
-- Container log polls read the last 200 lines per service, capped at 128 KiB. The
-  browser appends only unseen records and retains up to 2,000 lines / 512 KiB of
-  text in the current page session. Existing rows do not reorder between polls.
+  Success requires Compose readiness and a separate `node scripts/readiness.mjs`
+  check in the `portfolio` service. The check expects HTTP 204 from `/api/ready`.
+  It checks the application and its database policy read. Monitor public DNS and TLS separately.
+- While visible, the dashboard checks status and logs every 30 seconds. During an
+  update, authenticated `/progress` requests refresh the transcript every five seconds
+  without running Compose. The bridge reuses log snapshots for up to 15 seconds.
+  Container log polls read the last 200 lines per service, capped at 128 KiB. The
+  browser appends only unseen records and retains up to 2,000 lines / 512 Ki characters of
+  text in the current page session. Deduplication keys are limited to 2 MiB and 20,000 entries.
   Search, service filtering, wrapping and follow-latest controls affect the preview.
 - Deployment output is the transcript of updates started by this console, separate
   from service logs. It retains a 128 KiB tail across both pull and restart phases,
@@ -246,7 +253,7 @@ python -B scripts/test-host-docker.py
 It builds the bridge image and uses uniquely named disposable resources to verify
 private HTTP authentication, input rejection, real image pulls, container replacement,
 log reads, persisted status, and failure handling. It removes its test containers,
-networks and volumes afterward; the local test image/build cache is retained. It never
+networks and volumes afterward; the UUID-scoped image is removed and build cache may remain. It never
 targets the site's deployment project. On Docker Desktop, the test substitutes a
 fixture volume for the Linux deployment bind mount, so VM-specific file paths and
 permissions still need the checks below.

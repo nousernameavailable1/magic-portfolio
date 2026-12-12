@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 export default async function AdminPage() {
   const cookieStore = await cookies();
   redirect(
-    isValidAdminSession(cookieStore.get(ADMIN_SESSION_COOKIE)?.value)
+    (await isValidAdminSession(cookieStore.get(ADMIN_SESSION_COOKIE)?.value))
       ? "/admin/wall"
       : "/admin/login",
   );

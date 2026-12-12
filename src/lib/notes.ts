@@ -1,8 +1,11 @@
+import { listQuery } from "./list-page";
 import "server-only";
 
 import { database } from "@/lib/database";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { slugify } from "transliteration";
+import { getNoteSessionCookieName, isValidNoteSession } from "./note-auth";
 
 export const NOTE_LIMITS = {
   title: 160,
@@ -13,6 +16,7 @@ export const NOTE_LIMITS = {
 
 export type Note = {
   id: string;
+  revision: number;
   title: string;
   slug: string;
   summary: string | null;
@@ -28,12 +32,14 @@ export type NoteInput = Pick<Note, "title" | "slug" | "summary" | "body" | "publ
 
 type NoteRow = {
   id: string;
+  revision: number;
   title: string;
   slug: string;
   summary: string | null;
   body: string;
   public: boolean;
-  private_password_hash: string | null;
+  private_password_hash?: string | null;
+  has_password?: boolean;
   created_at: Date;
   updated_at: Date;
   published_at: Date | null;
@@ -49,12 +55,13 @@ export class NoteSlugConflictError extends Error {}
 function mapNote(row: NoteRow): Note {
   return {
     id: row.id,
+    revision: row.revision,
     title: row.title,
     slug: row.slug,
     summary: row.summary,
     body: row.body,
     public: row.public,
-    hasPassword: Boolean(row.private_password_hash),
+    hasPassword: row.has_password ?? Boolean(row.private_password_hash),
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
     publishedAt: row.published_at?.toISOString() ?? null,
@@ -96,15 +103,29 @@ export function validateNoteInput(input: NoteInput) {
   return null;
 }
 
-export async function getAllNotes() {
+export async function getAllNotes(params: URLSearchParams) {
+  const { search, offset, limit } = listQuery(params);
   const db = await database();
-  const result = await db.query<NoteRow>(`
-    SELECT id, title, slug, summary, body, public, private_password_hash,
-      created_at, updated_at, published_at
-    FROM notes
-    ORDER BY updated_at DESC, id DESC
-  `);
-  return result.rows.map(mapNote);
+  const { rows } = await db.query(
+    `SELECT id,title,slug,public,private_password_hash IS NOT NULL AS "hasPassword",
+ updated_at AS "updatedAt",count(*) OVER()::int AS total FROM notes
+ WHERE strpos(lower(concat_ws(' ',title,summary,slug)),lower($1))>0
+ ORDER BY updated_at DESC,id DESC LIMIT $2 OFFSET $3`,
+    [search, limit, offset],
+  );
+  return { notes: rows, total: rows[0]?.total ?? 0 };
+}
+
+export async function getAdminNote(id: string) {
+  const db = await database();
+  const {
+    rows: [row],
+  } = await db.query<NoteRow>(
+    `SELECT id,revision,title,slug,body,summary,public,created_at,updated_at,published_at,
+ private_password_hash IS NOT NULL AS has_password FROM notes WHERE id=$1`,
+    [id],
+  );
+  return row ? mapNote(row) : null;
 }
 
 export async function getPublicNotes() {
@@ -160,38 +181,34 @@ export const getNoteAccessRecordBySlug = cache(
   },
 );
 
-export const getNoteBySlug = cache(async (slug: string) => {
+export const getAuthorizedNote = cache(async (slug: string) => {
   const db = await database();
   const result = await db.query<NoteRow>(
     `
-      SELECT id, title, slug, summary, body, public, private_password_hash,
+      SELECT id, revision, title, slug, summary, body, public, private_password_hash,
         created_at, updated_at, published_at
       FROM notes
       WHERE slug = $1
     `,
     [slug],
   );
-  return result.rows[0] ? mapNote(result.rows[0]) : null;
+  const row = result.rows[0];
+  if (!row) return null;
+  const token = (await cookies()).get(getNoteSessionCookieName(row.id))?.value;
+  if (!row.public && !isValidNoteSession(token, row.id, row.private_password_hash ?? null))
+    return { locked: true as const, enabled: !!row.private_password_hash };
+  return { locked: false as const, note: mapNote(row) };
 });
 
 export async function getNoteMutationRecord(id: string) {
   const db = await database();
-  const result = await db.query<{
-    id: string;
-    slug: string;
-    private_password_hash: string | null;
-  }>(
-    `
-      SELECT id, slug, private_password_hash
-      FROM notes
-      WHERE id = $1
-    `,
+  const {
+    rows: [row],
+  } = await db.query<{ slug: string; hasPassword: boolean }>(
+    `SELECT slug,private_password_hash IS NOT NULL AS "hasPassword" FROM notes WHERE id=$1`,
     [id],
   );
-  const row = result.rows[0];
-  return row
-    ? { id: row.id, slug: row.slug, hasPassword: Boolean(row.private_password_hash) }
-    : null;
+  return row;
 }
 
 export async function createNote(input: NoteInput, passwordHash: string | null) {
@@ -203,7 +220,7 @@ export async function createNote(input: NoteInput, passwordHash: string | null) 
           title, slug, summary, body, public, private_password_hash, published_at
         )
         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $5 THEN NOW() ELSE NULL END)
-        RETURNING id, title, slug, summary, body, public, private_password_hash,
+        RETURNING id, revision, title, slug, summary, body, public, private_password_hash IS NOT NULL AS has_password,
           created_at, updated_at, published_at
       `,
       [input.title, input.slug, input.summary, input.body, input.public, passwordHash],
@@ -215,7 +232,12 @@ export async function createNote(input: NoteInput, passwordHash: string | null) 
   }
 }
 
-export async function updateNote(id: string, input: NoteInput, passwordHash?: string) {
+export async function updateNote(
+  id: string,
+  input: NoteInput,
+  revision: number,
+  passwordHash?: string,
+) {
   const db = await database();
   try {
     const result = await db.query<NoteRow>(
@@ -227,18 +249,27 @@ export async function updateNote(id: string, input: NoteInput, passwordHash?: st
           summary = $4,
           body = $5,
           public = $6,
-          private_password_hash = COALESCE($7, private_password_hash),
+          revision=revision+1, private_password_hash = CASE WHEN $6 THEN NULL ELSE COALESCE($7,private_password_hash) END,
           updated_at = NOW(),
           published_at = CASE
             WHEN $6 AND NOT public THEN NOW()
             WHEN NOT $6 THEN NULL
             ELSE published_at
           END
-        WHERE id = $1
-        RETURNING id, title, slug, summary, body, public, private_password_hash,
+        WHERE id = $1 AND revision=$8
+        RETURNING id, revision, title, slug, summary, body, public, private_password_hash IS NOT NULL AS has_password,
           created_at, updated_at, published_at
       `,
-      [id, input.title, input.slug, input.summary, input.body, input.public, passwordHash ?? null],
+      [
+        id,
+        input.title,
+        input.slug,
+        input.summary,
+        input.body,
+        input.public,
+        passwordHash ?? null,
+        revision,
+      ],
     );
     return result.rows[0] ? mapNote(result.rows[0]) : null;
   } catch (error) {
@@ -247,8 +278,8 @@ export async function updateNote(id: string, input: NoteInput, passwordHash?: st
   }
 }
 
-export async function deleteNote(id: string) {
+export async function deleteNote(id: string, revision: number) {
   const db = await database();
-  const result = await db.query("DELETE FROM notes WHERE id = $1", [id]);
+  const result = await db.query("DELETE FROM notes WHERE id = $1 AND revision=$2", [id, revision]);
   return Boolean(result.rowCount);
 }

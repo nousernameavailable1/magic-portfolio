@@ -1,4 +1,5 @@
 "use client";
+import { useAdminList, useProtectDraft } from "./ListPager";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import {
@@ -18,7 +19,7 @@ import {
   Textarea,
   useToast,
 } from "@once-ui-system/core";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import styles from "./random-message-manager.module.scss";
 
 type MessageDraft = RandomMessageInput & { source: string };
@@ -44,77 +45,48 @@ function toDraft(message: RandomMessage): MessageDraft {
 }
 
 export function RandomMessageManager() {
-  const [messages, setMessages] = useState<RandomMessage[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedMessage, setSelectedMessage] = useState<RandomMessage | null>(null);
+  const selectedId = selectedMessage?.id ?? null;
   const [draft, setDraft] = useState<MessageDraft>(emptyDraft);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
-  const [preview, setPreview] = useState<RandomMessage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [preferred, setPreview] = useState<RandomMessage | null>(null);
+  const {
+    loading,
+    error: loadError,
+    pager,
+    refresh: loadMessages,
+    data,
+    total,
+  } = useAdminList<{ messages: RandomMessage[]; active: number; categories: number }>(
+    "/api/admin/messages",
+    { q: search, category: categoryFilter },
+  );
+  const filteredMessages = loading || loadError ? [] : (data?.messages ?? []);
+  const activeMessages = filteredMessages.filter((m) => m.active);
+  const preview = activeMessages.find((m) => m.id === preferred?.id) ?? activeMessages[0];
   const [busyAction, setBusyAction] = useState<"save" | "delete" | null>(null);
   const { addToast } = useToast();
   const addToastRef = useRef(addToast);
   addToastRef.current = addToast;
 
-  const selectedMessage = messages.find((message) => message.id === selectedId) ?? null;
   const creating = selectedId === null;
   const dirty = selectedMessage
     ? JSON.stringify(draft) !== JSON.stringify(toDraft(selectedMessage))
     : JSON.stringify(draft) !== JSON.stringify(emptyDraft);
 
-  const filteredMessages = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return messages.filter(
-      (message) =>
-        (categoryFilter === "all" || message.category === categoryFilter) &&
-        (!query || `${message.body} ${message.source ?? ""}`.toLowerCase().includes(query)),
-    );
-  }, [categoryFilter, messages, search]);
-
-  const activeMessages = messages.filter((message) => message.active);
-  const activeCategoryCount = new Set(activeMessages.map((message) => message.category)).size;
-
-  const loadMessages = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const response = await fetch("/api/admin/messages", { cache: "no-store" });
-      const data = (await response.json()) as { messages?: RandomMessage[]; error?: string };
-      if (!response.ok || !data.messages) throw new Error(data.error);
-      const first = data.messages[0] ?? null;
-      setMessages(data.messages);
-      setSelectedId(first?.id ?? null);
-      setDraft(first ? toDraft(first) : emptyDraft);
-      setPreview(data.messages.find((message) => message.active) ?? null);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not load the message pool.";
-      setLoadError(message);
-      addToastRef.current({ variant: "danger", message });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => void loadMessages(), [loadMessages]);
-  useEffect(() => {
-    if (!dirty) return;
-    const protectDraft = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", protectDraft);
-    return () => window.removeEventListener("beforeunload", protectDraft);
-  }, [dirty]);
-
+  useProtectDraft(dirty);
   const confirmDiscard = () => !dirty || window.confirm("Discard your unsaved message changes?");
 
   const selectMessage = (message: RandomMessage) => {
     if (busyAction || !confirmDiscard()) return;
-    setSelectedId(message.id);
+    setSelectedMessage(message);
     setDraft(toDraft(message));
   };
 
   const startNew = () => {
     if (busyAction || !confirmDiscard()) return;
-    setSelectedId(null);
+    setSelectedMessage(null);
     setDraft(emptyDraft);
   };
 
@@ -144,11 +116,8 @@ export function RandomMessageManager() {
       if (!response.ok || !data.message) throw new Error(data.error);
 
       const saved = data.message;
-      setMessages((current) => {
-        const withoutSaved = current.filter((message) => message.id !== saved.id);
-        return [saved, ...withoutSaved];
-      });
-      setSelectedId(saved.id);
+      setSelectedMessage(saved);
+      loadMessages();
       setDraft(toDraft(saved));
       if (saved.active) setPreview(saved);
       addToastRef.current({
@@ -176,14 +145,9 @@ export function RandomMessageManager() {
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error);
 
-      const remaining = messages.filter((message) => message.id !== selectedMessage.id);
-      const next = remaining[0] ?? null;
-      setMessages(remaining);
-      setSelectedId(next?.id ?? null);
-      setDraft(next ? toDraft(next) : emptyDraft);
-      if (preview?.id === selectedMessage.id) {
-        setPreview(remaining.find((message) => message.active) ?? null);
-      }
+      setSelectedMessage(null);
+      setDraft(emptyDraft);
+      loadMessages();
       addToastRef.current({ variant: "success", message: "Message deleted." });
     } catch (error) {
       addToastRef.current({
@@ -224,20 +188,20 @@ export function RandomMessageManager() {
         <div className={styles.metrics}>
           <div>
             <span>Total messages</span>
-            <strong>{loading ? "—" : messages.length.toLocaleString()}</strong>
+            <strong>{loading ? "—" : total.toLocaleString()}</strong>
           </div>
           <div>
             <span>Active</span>
-            <strong>{loading ? "—" : activeMessages.length.toLocaleString()}</strong>
+            <strong>{loading ? "—" : (data?.active ?? 0)}</strong>
           </div>
           <div>
             <span>Categories in use</span>
-            <strong>{loading ? "—" : activeCategoryCount}</strong>
+            <strong>{loading ? "—" : (data?.categories ?? 0)}</strong>
           </div>
         </div>
         <div className={styles.previewCard}>
           <div className={styles.previewHeading}>
-            <span>Live pool preview</span>
+            <span>Preview from this page</span>
             <Button
               disabled={loading || activeMessages.length === 0}
               onClick={shufflePreview}
@@ -257,7 +221,11 @@ export function RandomMessageManager() {
             </blockquote>
           ) : (
             <Text variant="body-default-s" onBackground="neutral-weak">
-              Add and activate a message to preview the pool.
+              {loading
+                ? "Loading…"
+                : loadError
+                  ? "Preview unavailable."
+                  : "No active messages on this page."}
             </Text>
           )}
         </div>
@@ -302,14 +270,20 @@ export function RandomMessageManager() {
               value={categoryFilter}
             />
           </div>
+          {pager}
+          {!loading && loadError && (
+            <div role="alert">
+              {loadError} <Button onClick={loadMessages}>Retry</Button>
+            </div>
+          )}
           <div className={styles.entries}>
-            {!loading && filteredMessages.length === 0 && (
+            {!loading && !loadError && filteredMessages.length === 0 && (
               <Text
                 className={styles.emptyList}
                 variant="body-default-s"
                 onBackground="neutral-weak"
               >
-                {messages.length
+                {search || categoryFilter !== "all"
                   ? "No messages match these filters."
                   : "No messages yet. Add the first one."}
               </Text>
@@ -338,7 +312,7 @@ export function RandomMessageManager() {
           </div>
         </aside>
 
-        <form className={styles.editor} onSubmit={saveMessage}>
+        <form inert={!!busyAction} className={styles.editor} onSubmit={saveMessage}>
           <div className={styles.editorHeader}>
             <div>
               <Text variant="heading-strong-l">{creating ? "New message" : "Edit message"}</Text>

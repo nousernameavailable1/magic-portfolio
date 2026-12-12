@@ -16,7 +16,7 @@ type PublicRouteState = {
 
 type RouteUpdate = Pick<PublicRouteState, "locked" | "listed">;
 type RouteSetting = keyof RouteUpdate;
-type SavingRoute = { path: string; setting: RouteSetting } | null;
+type SavingRoute = Record<string, RouteSetting | undefined>;
 type MapView = "public" | "admin";
 
 type AdminRoute = {
@@ -25,22 +25,7 @@ type AdminRoute = {
   parent?: string;
 };
 
-const adminRoutes: AdminRoute[] = [
-  { path: "/admin", label: "Admin" },
-  { path: "/admin/login", label: "Login", parent: "/admin" },
-  { path: "/admin/wall", label: "Wall moderation", parent: "/admin" },
-  { path: "/admin/uber", label: "Uber moderation", parent: "/admin" },
-  { path: "/admin/uber/invoices", label: "Uber invoice settings", parent: "/admin/uber" },
-  { path: "/admin/notes", label: "Notes", parent: "/admin" },
-  { path: "/admin/messages", label: "Messages", parent: "/admin" },
-  { path: "/admin/fakemail", label: "Fakemail", parent: "/admin" },
-  { path: "/admin/invoices", label: "Invoices", parent: "/admin" },
-  { path: "/admin/vpn", label: "VPN", parent: "/admin" },
-  { path: "/admin/dashboard", label: "Dashboard", parent: "/admin" },
-  { path: "/admin/text", label: "Site content", parent: "/admin" },
-  { path: "/admin/map", label: "Site map", parent: "/admin" },
-];
-
+import { adminRoutes } from "@/lib/admin-navigation";
 function RouteBranch({
   route,
   routes,
@@ -57,9 +42,9 @@ function RouteBranch({
   lockedByParent?: boolean;
 }) {
   const children = routes.filter((child) => child.parent === route.path);
-  const isSaving = savingRoute?.path === route.path;
-  const isSavingLock = isSaving && savingRoute?.setting === "locked";
-  const isSavingVisibility = isSaving && savingRoute?.setting === "listed";
+  const isSaving = !!savingRoute[route.path];
+  const isSavingLock = isSaving && savingRoute[route.path] === "locked";
+  const isSavingVisibility = isSaving && savingRoute[route.path] === "listed";
   const visibilityDisabled = isSaving || hiddenByParent;
   const lockDisabled = isSaving || lockedByParent;
 
@@ -146,7 +131,7 @@ function AdminRouteBranch({ route, routes }: { route: AdminRoute; routes: AdminR
 
 export function RouteMapManager({ initialRoutes }: { initialRoutes: PublicRouteState[] }) {
   const [routes, setRoutes] = useState(initialRoutes);
-  const [savingRoute, setSavingRoute] = useState<SavingRoute>(null);
+  const [savingRoute, setSavingRoute] = useState<SavingRoute>({});
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<MapView>("public");
   const topLevelRoutes = routes.filter((route) => route.path === "/" || !route.parent);
@@ -154,7 +139,7 @@ export function RouteMapManager({ initialRoutes }: { initialRoutes: PublicRouteS
 
   const updateRoute = async (path: string, update: Partial<RouteUpdate>) => {
     const setting = update.locked === undefined ? "listed" : "locked";
-    setSavingRoute({ path, setting });
+    setSavingRoute((prev) => ({ ...prev, [path]: setting }));
     setError(null);
 
     try {
@@ -163,14 +148,16 @@ export function RouteMapManager({ initialRoutes }: { initialRoutes: PublicRouteS
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path, ...update }),
       });
-      const data = (await response.json()) as { routes?: PublicRouteState[]; error?: string };
-      if (!response.ok || !data.routes) throw new Error(data.error);
+      const data = (await response.json()) as { route?: RouteUpdate; error?: string };
+      if (!response.ok || !data.route) throw new Error(data.error);
 
-      setRoutes(data.routes);
+      setRoutes((prev) =>
+        prev.map((item) => (item.path === path ? { ...item, ...data.route } : item)),
+      );
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update this route.");
     } finally {
-      setSavingRoute(null);
+      setSavingRoute((prev) => ({ ...prev, [path]: undefined }));
     }
   };
 

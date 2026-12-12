@@ -17,7 +17,7 @@ interface ProjectCardProps {
   href: string;
   images: string[];
   title: string;
-  content: string;
+  hasContent: boolean;
   description: string;
   avatars: { src: string; unoptimized?: boolean }[];
   link: string;
@@ -28,7 +28,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   href,
   images = [],
   title,
-  content,
+  hasContent,
   description,
   avatars,
   link,
@@ -36,19 +36,20 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
 }) => {
   return (
     <Column className={styles.card} fillWidth gap="m">
-      {desktopPreview && (
+      {desktopPreview ? (
         <Link className={styles.desktopPreview} href={href} aria-label={`Read ${title} case study`}>
           {desktopPreview}
         </Link>
+      ) : (
+        <Carousel
+          className={styles.carousel}
+          sizes="(max-width: 960px) 100vw, 960px"
+          items={images.map((image) => ({
+            slide: image,
+            alt: title,
+          }))}
+        />
       )}
-      <Carousel
-        className={`${styles.carousel} ${desktopPreview ? styles.mobileCarousel : ""}`}
-        sizes="(max-width: 960px) 100vw, 960px"
-        items={images.map((image) => ({
-          slide: image,
-          alt: title,
-        }))}
-      />
       <Flex
         className={styles.content}
         s={{ direction: "column" }}
@@ -65,7 +66,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
             </Heading>
           </Flex>
         )}
-        {(avatars?.length > 0 || description?.trim() || content?.trim()) && (
+        {(avatars?.length > 0 || description?.trim() || hasContent) && (
           <Column className={styles.details} flex={7} gap="16">
             {avatars?.length > 0 && <AvatarGroup avatars={avatars} size="m" reverse />}
             {description?.trim() && (
@@ -74,7 +75,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
               </Text>
             )}
             <Flex className={styles.actions} gap="24" wrap>
-              {content?.trim() && (
+              {hasContent && (
                 <SmartLink
                   className={styles.action}
                   suffixIcon="arrowRight"

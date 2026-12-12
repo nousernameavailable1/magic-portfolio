@@ -1,7 +1,3 @@
-.desktop { display: none; }
-.mobile { display: contents; }
-
-.mobile { display: none; }
 .desktop { --accent: var(--public-accent, #a3bce8); --ink: var(--neutral-on-background-strong); --muted: var(--neutral-on-background-weak); --line: var(--neutral-alpha-medium); --panel: color-mix(in srgb, var(--ink) 3%, var(--page-background)); display: block; width: 100%; color: var(--ink); padding-bottom: 3rem; }
 .desktop h1, .desktop h2, .desktop h3, .desktop p { margin: 0; }
 .desktop h2 { font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.15; font-weight: 500; letter-spacing: -0.055em; }

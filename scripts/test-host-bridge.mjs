@@ -46,10 +46,12 @@ test("bridge transport sends only fixed authenticated requests without bodies", 
   }, async (url) => {
     const bridge = client({ HOST_AGENT_URL: url, HOST_AGENT_TOKEN: token });
     assert.equal((await bridge("status")).status, 200);
+    assert.equal((await bridge("progress")).status, 200);
     assert.equal((await bridge("update")).status, 202);
   });
   assert.deepEqual(seen, [
     ["GET", "/status", `Bearer ${token}`, ""],
+    ["GET", "/progress", `Bearer ${token}`, ""],
     ["POST", "/update", `Bearer ${token}`, ""],
   ]);
 });

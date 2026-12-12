@@ -1,4 +1,5 @@
 "use client";
+import { useCollectionEditor } from "./useCollectionEditor";
 
 import {
   TECHNICAL_SKILL_LIMITS,
@@ -6,8 +7,7 @@ import {
   type TechnicalSkillInput,
   technicalIconOptions,
 } from "@/lib/about-section-data";
-import { Button, Icon, Input, Select, Text, Textarea, useToast } from "@once-ui-system/core";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Button, Icon, Input, Select, Text, Textarea } from "@once-ui-system/core";
 import styles from "./work-experience-manager.module.scss";
 
 type TechnicalSkillsManagerProps = { onDirtyChange?: (dirty: boolean) => void };
@@ -26,138 +26,34 @@ function toDraft(skill: TechnicalSkillEntry): TechnicalSkillInput {
 }
 
 export function TechnicalSkillsManager({ onDirtyChange }: TechnicalSkillsManagerProps) {
-  const [skills, setSkills] = useState<TechnicalSkillEntry[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<TechnicalSkillInput>(emptyDraft);
-  const [loading, setLoading] = useState(true);
-  const [busyAction, setBusyAction] = useState<"save" | "delete" | null>(null);
-  const { addToast } = useToast();
-  const addToastRef = useRef(addToast);
-  addToastRef.current = addToast;
-
-  const selectedSkill = skills.find((skill) => skill.id === selectedId) ?? null;
-  const creating = selectedId === null;
-  const dirty = selectedSkill
-    ? JSON.stringify(draft) !== JSON.stringify(toDraft(selectedSkill))
-    : JSON.stringify(draft) !== JSON.stringify(emptyDraft);
-
-  const replaceDraft = useCallback((skill: TechnicalSkillEntry | null) => {
-    setDraft(skill ? toDraft(skill) : emptyDraft);
-  }, []);
-
-  const loadSkills = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/admin/technical-skills", { cache: "no-store" });
-      const data = (await response.json()) as { skills?: TechnicalSkillEntry[]; error?: string };
-      if (!response.ok || !data.skills) throw new Error(data.error);
-      const first = data.skills[0] ?? null;
-      setSkills(data.skills);
-      setSelectedId(first?.id ?? null);
-      replaceDraft(first);
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not load technical skills.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [replaceDraft]);
-
-  useEffect(() => void loadSkills(), [loadSkills]);
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
-  useEffect(() => {
-    if (!dirty) return;
-    const protectDraft = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", protectDraft);
-    return () => window.removeEventListener("beforeunload", protectDraft);
-  }, [dirty]);
-
-  const confirmDiscard = () =>
-    !dirty || window.confirm("Discard your unsaved technical skill changes?");
-  const selectSkill = (skill: TechnicalSkillEntry) => {
-    if (busyAction || !confirmDiscard()) return;
-    setSelectedId(skill.id);
-    replaceDraft(skill);
-  };
-  const startNew = () => {
-    if (busyAction || !confirmDiscard()) return;
-    setSelectedId(null);
-    replaceDraft(null);
-  };
-
+  const {
+    items: skills,
+    selected: selectedSkill,
+    selectedId,
+    draft,
+    setDraft,
+    creating,
+    dirty,
+    loading,
+    busyAction,
+    replaceDraft,
+    select: selectSkill,
+    startNew,
+    save: saveSkill,
+    remove: deleteSkill,
+  } = useCollectionEditor(
+    "/api/admin/technical-skills",
+    "skills",
+    "skill",
+    emptyDraft,
+    toDraft,
+    onDirtyChange,
+  );
   const updateTag = (id: string, changes: { name?: string; icon?: string }) => {
     setDraft((current) => ({
       ...current,
       tags: current.tags.map((tag) => (tag.id === id ? { ...tag, ...changes } : tag)),
     }));
-  };
-
-  const saveSkill = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusyAction("save");
-    try {
-      const response = await fetch("/api/admin/technical-skills", {
-        method: creating ? "POST" : "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(creating ? draft : { id: selectedId, ...draft }),
-      });
-      const data = (await response.json()) as { skill?: TechnicalSkillEntry; error?: string };
-      if (!response.ok || !data.skill) throw new Error(data.error);
-      const saved = data.skill;
-      setSkills((current) =>
-        creating
-          ? [...current, saved]
-          : current.map((skill) => (skill.id === saved.id ? saved : skill)),
-      );
-      setSelectedId(saved.id);
-      replaceDraft(saved);
-      addToastRef.current({
-        variant: "success",
-        message: creating ? "Technical skill added." : "Technical skill saved.",
-      });
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not save this technical skill.",
-      });
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const deleteSkill = async () => {
-    if (
-      !selectedSkill ||
-      !window.confirm(`Delete “${selectedSkill.title}”? This cannot be undone.`)
-    ) {
-      return;
-    }
-    setBusyAction("delete");
-    try {
-      const response = await fetch(
-        `/api/admin/technical-skills?id=${encodeURIComponent(selectedSkill.id)}`,
-        { method: "DELETE" },
-      );
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error);
-      const selectedIndex = skills.findIndex((skill) => skill.id === selectedSkill.id);
-      const remaining = skills.filter((skill) => skill.id !== selectedSkill.id);
-      const next = remaining[Math.min(selectedIndex, remaining.length - 1)] ?? null;
-      setSkills(remaining);
-      setSelectedId(next?.id ?? null);
-      replaceDraft(next);
-      addToastRef.current({ variant: "success", message: "Technical skill deleted." });
-    } catch (error) {
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not delete this technical skill.",
-      });
-    } finally {
-      setBusyAction(null);
-    }
   };
 
   const validTags = draft.tags.every(

@@ -9,7 +9,7 @@ export async function GET(
   request: NextRequest,
   { params }: RouteContext<"/api/admin/invoices/[id]/pdf">,
 ) {
-  if (!isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)) {
+  if (!(await isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
     return new Response("Unauthorized.", { status: 401, headers: { "Cache-Control": "no-store" } });
   }
 

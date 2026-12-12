@@ -2,12 +2,12 @@
 
 import { person } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
-import type { MDXPost } from "@/utils/utils";
+import type { PostSummary } from "@/utils/utils";
 import { Avatar, Card, Column, Media, Row, Text } from "@once-ui-system/core";
 import styles from "./Post.module.scss";
 
 interface PostProps {
-  post: MDXPost;
+  post: PostSummary;
   thumbnail: boolean;
   direction?: "row" | "column";
 }

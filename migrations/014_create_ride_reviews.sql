@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS ride_reviews (
+  receipt_id UUID PRIMARY KEY,
+  stars SMALLINT NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

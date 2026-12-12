@@ -1,12 +1,20 @@
-import { pageAccessRoutes } from "@/lib/page-access-routes";
+import { accessFor, getRoutePolicy } from "@/lib/public-routes";
 import { baseURL } from "@/resources";
-
-export default function robots() {
+export const dynamic = "force-dynamic";
+export default async function robots() {
+  const policy = await getRoutePolicy();
   return {
     rules: [
       {
         userAgent: "*",
-        disallow: [...pageAccessRoutes],
+        disallow: [
+          "/admin",
+          "/access",
+          "/api/",
+          ...policy.states
+            .filter((r) => !accessFor(policy, r.path).indexable)
+            .map((r) => (r.path === "/" ? "/$" : r.path)),
+        ],
       },
     ],
     sitemap: `${baseURL}/sitemap.xml`,

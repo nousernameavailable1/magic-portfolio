@@ -1,3 +1,5 @@
 talal.kadli.org {
-  reverse_proxy portfolio:3000
+  reverse_proxy portfolio:3000 {
+    header_up X-Forwarded-For {remote_host}
+  }
 }

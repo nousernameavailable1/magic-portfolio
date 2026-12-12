@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS public_route_locks (
+  path TEXT PRIMARY KEY,
+  locked BOOLEAN NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

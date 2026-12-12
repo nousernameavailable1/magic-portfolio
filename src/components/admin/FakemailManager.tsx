@@ -1,5 +1,7 @@
 "use client";
+import { useAdminList } from "./ListPager";
 
+import { maxLocalPartLength, validAlias } from "@/lib/alias-name";
 import { formatDubaiDateTime } from "@/utils/formatDate";
 import {
   Button,
@@ -11,7 +13,7 @@ import {
   Text,
   useToast,
 } from "@once-ui-system/core";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import styles from "./fakemail-manager.module.scss";
 
 type FakemailAlias = {
@@ -22,6 +24,7 @@ type FakemailAlias = {
 };
 
 type FakemailSettings = {
+  backlog: number;
   aliases: FakemailAlias[];
   configured: boolean;
   domain: string;
@@ -38,45 +41,25 @@ const expirationOptions = [
 ];
 
 export function FakemailManager() {
-  const [settings, setSettings] = useState<FakemailSettings | null>(null);
+  const [search, setSearch] = useState("");
+  const {
+    data: settings,
+    error: loadError,
+    loading,
+    refresh: loadAliases,
+    pager,
+  } = useAdminList<FakemailSettings>("/api/admin/fakemail", { q: search });
   const [mode, setMode] = useState<AliasMode>("random");
   const [localPart, setLocalPart] = useState("");
   const [expiresIn, setExpiresIn] = useState<Expiration>("1d");
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"create" | string | null>(null);
   const { addToast } = useToast();
   const addToastRef = useRef(addToast);
   addToastRef.current = addToast;
 
-  const loadAliases = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const response = await fetch("/api/admin/fakemail", { cache: "no-store" });
-      const data = (await response.json()) as Partial<FakemailSettings> & { error?: string };
-      if (!response.ok || !data.aliases || typeof data.configured !== "boolean" || !data.domain) {
-        throw new Error(data.error);
-      }
-
-      setSettings({ aliases: data.aliases, configured: data.configured, domain: data.domain });
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Could not load fakemail aliases.");
-      addToastRef.current({
-        variant: "danger",
-        message: error instanceof Error ? error.message : "Could not load fakemail aliases.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadAliases();
-  }, [loadAliases]);
-
   const createAlias = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!canCreate) return;
     setBusyAction("create");
     try {
       const response = await fetch("/api/admin/fakemail", {
@@ -88,9 +71,7 @@ export function FakemailManager() {
       const alias = data.alias;
       if (!response.ok || !alias) throw new Error(data.error);
 
-      setSettings((current) =>
-        current ? { ...current, aliases: [alias, ...current.aliases] } : current,
-      );
+      loadAliases();
       setLocalPart("");
       addToastRef.current({ variant: "success", message: `${alias.email} is ready.` });
     } catch (error) {
@@ -104,6 +85,7 @@ export function FakemailManager() {
   };
 
   const deleteAlias = async (alias: FakemailAlias) => {
+    if (!window.confirm(`Delete ${alias.email} and stop forwarding its mail?`)) return;
     setBusyAction(alias.id);
     try {
       const response = await fetch(`/api/admin/fakemail?id=${encodeURIComponent(alias.id)}`, {
@@ -112,14 +94,7 @@ export function FakemailManager() {
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error);
 
-      setSettings((current) =>
-        current
-          ? {
-              ...current,
-              aliases: current.aliases.filter((candidate) => candidate.id !== alias.id),
-            }
-          : current,
-      );
+      loadAliases();
       addToastRef.current({ variant: "success", message: `${alias.email} deleted.` });
     } catch (error) {
       addToastRef.current({
@@ -134,7 +109,7 @@ export function FakemailManager() {
   const domain = settings?.domain ?? "temp.kadli.org";
   const isBusy = busyAction !== null;
   const canCreate =
-    settings?.configured && !isBusy && (mode === "random" || Boolean(localPart.trim()));
+    settings?.configured && !isBusy && (mode === "random" || validAlias(localPart, domain));
 
   return (
     <Column className={styles.manager} fillWidth gap="24">
@@ -175,9 +150,9 @@ export function FakemailManager() {
               id="fakemail-local-part"
               label="Alias name"
               hasSuffix={<span className={styles.domain}>@{domain}</span>}
-              maxLength={64}
+              maxLength={maxLocalPartLength(domain)}
               onChange={(event) => setLocalPart(event.target.value)}
-              placeholder="Product update"
+              placeholder="product-update"
               value={localPart}
             />
           )}
@@ -203,7 +178,8 @@ export function FakemailManager() {
               {mode === "random" ? "Create random alias" : "Create alias"}
             </Button>
             <Text variant="body-default-s" onBackground="neutral-weak">
-              Expiring aliases are removed within five minutes of their scheduled time.
+              Expired aliases may still forward mail until cleanup succeeds.{" "}
+              {settings?.backlog ? `${settings.backlog} awaiting cleanup or verification.` : ""}
             </Text>
           </Row>
         </Column>
@@ -229,6 +205,13 @@ export function FakemailManager() {
             Refresh
           </Button>
         </Row>
+        <Input
+          id="search-aliases"
+          label="Search aliases"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {pager}
         {loadError && (
           <div className={styles.emptyState} role="alert">
             <strong>Aliases are unavailable.</strong>

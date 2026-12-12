@@ -18,8 +18,16 @@ export function isValidPagePassword(password: string) {
   return Boolean(configuredPassword && equalsSecret(password, configuredPassword));
 }
 
+function pageSigningKey() {
+  const { PAGE_SESSION_SECRET: key, PAGE_ACCESS_PASSWORD: password } = process.env;
+  if (!key || key.length < 32 || !password || key === password || key.startsWith("replace-"))
+    return null;
+  // Rotate sessions automatically when the site password changes.
+  return sign(password, key);
+}
+
 export function createPageSession() {
-  const secret = process.env.PAGE_ACCESS_PASSWORD;
+  const secret = pageSigningKey();
   if (!secret) return null;
 
   const payload = Buffer.from(
@@ -29,7 +37,7 @@ export function createPageSession() {
 }
 
 export function isValidPageSession(session: string | undefined) {
-  const secret = process.env.PAGE_ACCESS_PASSWORD;
+  const secret = pageSigningKey();
   if (!session || !secret) return false;
 
   const [payload, signature, ...extra] = session.split(".");

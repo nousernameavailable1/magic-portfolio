@@ -146,7 +146,9 @@ export function parseRideInvoiceTemplate(input: unknown): RideInvoiceTemplate {
   if (submittedItems.every(({ enabled }) => enabled === undefined)) {
     const descriptions = new Set(items.map(({ description }) => description.toLowerCase()));
     items.push(
-      ...optionalItems.filter(({ description }) => !descriptions.has(description.toLowerCase())),
+      ...optionalItems
+        .filter(({ description }) => !descriptions.has(description.toLowerCase()))
+        .slice(0, invoiceLimits.items - items.length),
     );
   }
   if (items.length > invoiceLimits.items) {

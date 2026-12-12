@@ -1,9 +1,11 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { NOTE_PASSWORD_LIMITS, hashNotePassword, isValidNotePasswordValue } from "@/lib/note-auth";
 import {
   NoteSlugConflictError,
   createNote,
   deleteNote,
+  getAdminNote,
   getAllNotes,
   getNoteMutationRecord,
   normalizeNoteSlug,
@@ -50,7 +52,7 @@ function parseNoteInput(payload: unknown) {
   };
   return {
     input,
-    privatePassword: candidate.privatePassword,
+    privatePassword: candidate.public ? "" : candidate.privatePassword,
     validationError: validateNoteInput(input),
   };
 }
@@ -70,17 +72,25 @@ function revalidateNotes(previousSlug?: string, nextSlug?: string) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+  if (!(await isAuthorized(request))) return unauthorized();
 
   try {
-    return NextResponse.json({ notes: await getAllNotes() });
+    const params = request.nextUrl.searchParams;
+    const id = params.get("id");
+    if (id !== null) {
+      const note = validId(id) ? await getAdminNote(id) : null;
+      return note
+        ? NextResponse.json({ note })
+        : NextResponse.json({ error: "Note not found." }, { status: 404 });
+    }
+    return NextResponse.json(await getAllNotes(params));
   } catch {
     return NextResponse.json({ error: "Notes are unavailable." }, { status: 503 });
   }
 }
 
-export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function post(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const parsed = parseNoteInput(await request.json().catch(() => null));
   if (!parsed) return NextResponse.json({ error: "Invalid note." }, { status: 400 });
   if (parsed.validationError) {
@@ -104,10 +114,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function patch(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const payload = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!validId(payload?.id)) {
+  if (!validId(payload?.id) || !Number.isSafeInteger(payload.revision)) {
     return NextResponse.json({ error: "Invalid note." }, { status: 400 });
   }
   const parsed = parseNoteInput(payload);
@@ -127,8 +137,12 @@ export async function PATCH(request: NextRequest) {
     const passwordHash = parsed.privatePassword
       ? await hashNotePassword(parsed.privatePassword)
       : undefined;
-    const note = await updateNote(payload.id, parsed.input, passwordHash);
-    if (!note) return NextResponse.json({ error: "Note not found." }, { status: 404 });
+    const note = await updateNote(payload.id, parsed.input, Number(payload.revision), passwordHash);
+    if (!note)
+      return NextResponse.json(
+        { error: "Note changed. Reopen it before saving." },
+        { status: 409 },
+      );
     revalidateNotes(existing.slug, note.slug);
     return NextResponse.json({ note });
   } catch (error) {
@@ -139,15 +153,21 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function remove(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const id = request.nextUrl.searchParams.get("id");
   if (!validId(id)) return NextResponse.json({ error: "Invalid note." }, { status: 400 });
 
   try {
     const existing = await getNoteMutationRecord(id);
-    if (!existing || !(await deleteNote(id))) {
-      return NextResponse.json({ error: "Note not found." }, { status: 404 });
+    if (
+      !existing ||
+      !(await deleteNote(id, Number(request.nextUrl.searchParams.get("revision"))))
+    ) {
+      return NextResponse.json(
+        { error: "Note changed or removed. Reopen it before deleting." },
+        { status: 409 },
+      );
     }
     revalidateNotes(existing.slug);
     return NextResponse.json({ ok: true });
@@ -155,3 +175,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Could not delete this note." }, { status: 503 });
   }
 }
+
+export const POST = auditMutation("admin.notes.post", post);
+
+export const PATCH = auditMutation("admin.notes.patch", patch);
+
+export const DELETE = auditMutation("admin.notes.delete", remove);

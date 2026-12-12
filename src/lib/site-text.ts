@@ -372,25 +372,40 @@ export function getSiteTextDefinition(key: SiteTextKey) {
   return definition;
 }
 
-function defaultSiteText(): SiteTextValues {
+type Scope = SiteTextKey extends `${infer Prefix}.${string}` ? Prefix : never;
+function defaultSiteText(scope?: Scope): SiteTextValues {
   return Object.fromEntries(
-    siteTextDefinitions.map((definition) => [definition.key, definition.defaultValue]),
+    siteTextDefinitions
+      .filter(
+        (definition) =>
+          !scope ||
+          definition.key.startsWith(`${scope}.`) ||
+          (scope === "projects" && ["home.headline", "home.subline"].includes(definition.key)),
+      )
+      .map((definition) => [definition.key, definition.defaultValue]),
   ) as SiteTextValues;
 }
 
-export const getSiteTextState = cache(async (): Promise<SiteTextState> => {
+export const getSiteTextState = cache(async (scope?: Scope): Promise<SiteTextState> => {
   // Read runtime data only after a request arrives: Docker builds have no database.
   // Keep this outside the fallback catch so Next.js can stop prerendering.
   await connection();
 
-  const defaults = defaultSiteText();
+  const defaults = defaultSiteText(scope);
+  const keys = Object.keys(defaults);
   const values = { ...defaults };
 
   try {
     const db = await database();
     const [defaultResult, valueResult] = await Promise.all([
-      db.query<{ key: string; value: string }>("SELECT key, value FROM site_text_defaults"),
-      db.query<{ key: string; value: string }>("SELECT key, value FROM site_text"),
+      db.query<{ key: string; value: string }>(
+        "SELECT key, value FROM site_text_defaults WHERE key=ANY($1::text[])",
+        [keys],
+      ),
+      db.query<{ key: string; value: string }>(
+        "SELECT key, value FROM site_text WHERE key=ANY($1::text[])",
+        [keys],
+      ),
     ]);
 
     for (const row of defaultResult.rows) {
@@ -411,16 +426,16 @@ export const getSiteTextState = cache(async (): Promise<SiteTextState> => {
   return { defaults, values };
 });
 
-export const getSiteText = cache(async (): Promise<SiteTextValues> => {
-  return (await getSiteTextState()).values;
+export const getSiteText = cache(async (scope: Scope): Promise<SiteTextValues> => {
+  return (await getSiteTextState(scope)).values;
 });
 
 export async function getFinanceVisibility() {
-  return (await getSiteText())["about.financeVisible"] !== "false";
+  return (await getSiteText("about"))["about.financeVisible"] !== "false";
 }
 
 export async function getFinanceDetails() {
-  const text = await getSiteText();
+  const text = await getSiteText("about");
   return {
     account: text["about.finance.account"],
     bankName: text["about.finance.bankName"],
@@ -434,7 +449,7 @@ export async function getFinanceDetails() {
 }
 
 export async function getCryptoDetails() {
-  const text = await getSiteText();
+  const text = await getSiteText("about");
   return {
     bitcoin: text["about.crypto.bitcoin"],
     ethereum: text["about.crypto.ethereum"],

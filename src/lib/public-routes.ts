@@ -1,171 +1,115 @@
 import "server-only";
-
+import { cache } from "react";
 import { database } from "./database";
+import { publicRoutes, routeEnabled, routeFor } from "./route-registry";
 
-export type PublicRoute = {
-  path: string;
-  label: string;
-  parent?: string;
-  lockedByDefault: boolean;
+export type PublicRouteState = (typeof publicRoutes)[number] & { locked: boolean; listed: boolean };
+type Settings = Pick<PublicRouteState, "path" | "locked" | "listed">;
+type Snapshot = {
+  version: string;
+  states: PublicRouteState[];
+  index: Map<string, PublicRouteState>;
 };
 
-export type PublicRouteState = PublicRoute & {
-  locked: boolean;
-  listed: boolean;
-};
+let last: Snapshot | undefined;
 
-export const publicRoutes: PublicRoute[] = [
-  { path: "/", label: "Home", lockedByDefault: false },
-  { path: "/about", label: "About", lockedByDefault: true },
-  { path: "/blog", label: "Blog", lockedByDefault: true },
-  { path: "/notes", label: "Notes", lockedByDefault: true },
-  { path: "/blog/blog", label: "Blog post: Blog", parent: "/blog", lockedByDefault: true },
-  {
-    path: "/blog/components",
-    label: "Blog post: Components",
-    parent: "/blog",
-    lockedByDefault: true,
-  },
-  { path: "/blog/content", label: "Blog post: Content", parent: "/blog", lockedByDefault: true },
-  {
-    path: "/blog/localization",
-    label: "Blog post: Localization",
-    parent: "/blog",
-    lockedByDefault: true,
-  },
-  { path: "/blog/pages", label: "Blog post: Pages", parent: "/blog", lockedByDefault: true },
-  {
-    path: "/blog/password",
-    label: "Blog post: Password",
-    parent: "/blog",
-    lockedByDefault: true,
-  },
-  {
-    path: "/blog/quick-start",
-    label: "Blog post: Quick start",
-    parent: "/blog",
-    lockedByDefault: true,
-  },
-  { path: "/blog/seo", label: "Blog post: SEO", parent: "/blog", lockedByDefault: true },
-  {
-    path: "/blog/styling",
-    label: "Blog post: Styling",
-    parent: "/blog",
-    lockedByDefault: true,
-  },
-  { path: "/blog/work", label: "Blog post: Work", parent: "/blog", lockedByDefault: true },
-  { path: "/projects", label: "Projects", lockedByDefault: true },
-  {
-    path: "/projects/self-hosted-vpn",
-    label: "Project: Self hosted VPN",
-    parent: "/projects",
-    lockedByDefault: true,
-  },
-  {
-    path: "/projects/magic-portfolio",
-    label: "Project: Magic Portfolio",
-    parent: "/projects",
-    lockedByDefault: true,
-  },
-  {
-    path: "/projects/simple-portfolio-builder",
-    label: "Project: Portfolio builder",
-    parent: "/projects",
-    lockedByDefault: true,
-  },
-  { path: "/gallery", label: "Gallery", lockedByDefault: false },
-  { path: "/wall", label: "Wall", lockedByDefault: true },
-  { path: "/uber", label: "Rate your Uber", lockedByDefault: false },
-  { path: "/invoice", label: "Invoices", lockedByDefault: false },
-  { path: "/jumpscare", label: "Jumpscare", lockedByDefault: false },
-  { path: "/rickroll", label: "Rickroll", lockedByDefault: false },
-  { path: "/terminal", label: "Terminal", lockedByDefault: false },
-  { path: "/statistics", label: "Statistics", lockedByDefault: false },
-];
-
-function getPublicRoute(path: string) {
-  return publicRoutes.find((route) => route.path === path);
-}
-
-function getManagedPublicRoute(path: string) {
-  return (
-    getPublicRoute(path) ??
-    publicRoutes
-      .filter((route) => route.path !== "/" && path.startsWith(`${route.path}/`))
-      .sort((left, right) => right.path.length - left.path.length)[0]
-  );
-}
-
-export function isManagedPublicRoute(path: string) {
-  return Boolean(getManagedPublicRoute(path));
-}
-
-export async function getPublicRouteStates(): Promise<PublicRouteState[]> {
+// A trigger changes the version in the same transaction as any policy edit.
+// Never trust a previous allow decision without confirming the version, even across replicas.
+export const getRoutePolicy = cache(async (): Promise<Snapshot> => {
+  const previous = last;
   try {
     const db = await database();
-    const result = await db.query<{ path: string; locked: boolean; listed: boolean }>(
-      "SELECT path, locked, listed FROM public_route_locks",
+    const {
+      rows: [row],
+    } = await db.query<{ version: string; settings: Settings[] | null }>(
+      `
+   SELECT version, CASE WHEN version IS DISTINCT FROM $1::uuid THEN
+     (SELECT coalesce(json_agg(r), '[]') FROM (SELECT path, locked, listed FROM public_route_locks) r)
+   END AS settings FROM route_policy_version WHERE id`,
+      [previous?.version ?? null],
     );
-    const configuredSettings = new Map(result.rows.map((row) => [row.path, row]));
-
-    return publicRoutes.map((route) => ({
+    if (!row?.version) throw new Error();
+    if (previous?.version === row.version) return previous;
+    if (
+      !Array.isArray(row.settings) ||
+      row.settings.some(
+        (r) =>
+          typeof r.path !== "string" ||
+          typeof r.locked !== "boolean" ||
+          typeof r.listed !== "boolean",
+      )
+    )
+      throw new Error();
+    const settings = new Map(row.settings.map((r) => [r.path, r]));
+    const states = publicRoutes.map((route) => ({
       ...route,
-      locked: configuredSettings.get(route.path)?.locked ?? route.lockedByDefault,
-      listed: configuredSettings.get(route.path)?.listed ?? true,
+      locked: settings.get(route.path)?.locked ?? route.lockedByDefault,
+      listed: settings.get(route.path)?.listed ?? route.listedByDefault,
     }));
+    last = { version: row.version, states, index: new Map(states.map((r) => [r.path, r])) };
+    return last;
   } catch {
-    return publicRoutes.map((route) => ({ ...route, locked: route.lockedByDefault, listed: true }));
+    console.error("Route policy is unavailable");
+    throw new Error("Route policy is unavailable.");
   }
-}
+});
 
-export async function getAdminRouteStates() {
-  const routes = await getPublicRouteStates();
-  return routes.map((route) => (route.path === "/uber" ? { ...route, label: "Uber" } : route));
-}
-
-export async function isPublicRouteLocked(path: string) {
-  const states = await getPublicRouteStates();
-  let route: PublicRouteState | undefined =
-    states.find((state) => state.path === path) ??
-    states
-      .filter((state) => state.path !== "/" && path.startsWith(`${state.path}/`))
-      .sort((left, right) => right.path.length - left.path.length)[0];
-
+export function accessFor(policy: Snapshot, path: string) {
+  const definition = routeFor(path);
+  let route = definition && policy.index.get(definition.path);
+  if (!route || !routeEnabled(path))
+    return { enabled: false, locked: true, listed: false, indexable: false };
+  let locked = false;
+  let listed = true;
+  let indexable = true;
   while (route) {
-    if (route.locked) return true;
-    const parentPath: string | undefined = route.parent;
-    route = parentPath ? states.find((parent) => parent.path === parentPath) : undefined;
+    locked ||= route.locked;
+    listed &&= route.listed;
+    indexable &&= route.indexable;
+    route = route.parent ? policy.index.get(route.parent) : undefined;
   }
-
-  return false;
+  return { enabled: true, locked, listed, indexable: indexable && listed && !locked };
 }
 
+export async function getPublicRouteStates() {
+  const policy = await getRoutePolicy();
+  return policy.states.filter((r) => accessFor(policy, r.path).listed);
+}
+export async function getAdminRouteStates() {
+  return (await getRoutePolicy()).states.map((route) =>
+    route.path === "/uber" ? { ...route, label: "Uber" } : route,
+  );
+}
 export async function updatePublicRouteSettings(
   path: string,
   updates: { locked?: boolean; listed?: boolean },
 ) {
-  const route = getPublicRoute(path);
+  const route = publicRoutes.find((r) => r.path === path);
   if (!route) throw new Error("Unknown public route.");
   if (updates.locked === undefined && updates.listed === undefined) {
     throw new Error("No route settings were provided.");
   }
 
   const db = await database();
-  const existing = await db.query<{ locked: boolean; listed: boolean }>(
-    "SELECT locked, listed FROM public_route_locks WHERE path = $1",
-    [path],
-  );
-  const current = existing.rows[0];
-  const locked = updates.locked ?? current?.locked ?? route.lockedByDefault;
-  const listed = updates.listed ?? current?.listed ?? true;
 
-  await db.query(
+  const {
+    rows: [saved],
+  } = await db.query<Settings>(
     `
-      INSERT INTO public_route_locks (path, locked, listed)
-      VALUES ($1, $2, $3)
-      ON CONFLICT (path) DO UPDATE
-      SET locked = EXCLUDED.locked, listed = EXCLUDED.listed, updated_at = NOW()
-    `,
-    [path, locked, listed],
+ INSERT INTO public_route_locks AS current (path,locked,listed)
+ VALUES ($1,coalesce($2::boolean,$4),coalesce($3::boolean,$5))
+ ON CONFLICT (path) DO UPDATE SET
+ locked=coalesce($2,current.locked),listed=coalesce($3,current.listed),updated_at=now()
+ RETURNING path,locked,listed`,
+    [path, updates.locked, updates.listed, route.lockedByDefault, route.listedByDefault],
   );
+  last = undefined;
+  console.info(
+    JSON.stringify({
+      event: "portfolio.audit.permissions",
+      at: new Date().toISOString(),
+      ...saved,
+    }),
+  );
+  return saved;
 }

@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { type RandomMessageInput, isRandomMessageCategory } from "@/lib/random-message-data";
 import {
   createRandomMessage,
@@ -45,16 +46,16 @@ function parseInput(payload: unknown): { input?: RandomMessageInput; error?: str
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+  if (!(await isAuthorized(request))) return unauthorized();
   try {
-    return NextResponse.json({ messages: await getAllRandomMessages() });
+    return NextResponse.json(await getAllRandomMessages(request.nextUrl.searchParams));
   } catch {
     return NextResponse.json({ error: "The message pool is unavailable." }, { status: 503 });
   }
 }
 
-export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function post(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const parsed = parseInput(await request.json().catch(() => null));
   if (!parsed.input || parsed.error) {
     return NextResponse.json({ error: parsed.error ?? "Invalid message." }, { status: 400 });
@@ -67,8 +68,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function patch(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const payload = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!validId(payload?.id)) {
     return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -88,8 +89,8 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
-  if (!isAuthorized(request)) return unauthorized();
+async function remove(request: NextRequest) {
+  if (!(await isAuthorized(request))) return unauthorized();
   const id = request.nextUrl.searchParams.get("id");
   if (!validId(id)) return NextResponse.json({ error: "Invalid message." }, { status: 400 });
 
@@ -101,3 +102,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: "Could not delete this message." }, { status: 503 });
   }
 }
+
+export const POST = auditMutation("admin.messages.post", post);
+
+export const PATCH = auditMutation("admin.messages.patch", patch);
+
+export const DELETE = auditMutation("admin.messages.delete", remove);

@@ -2,6 +2,7 @@ import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
 import type { ModerationBoard } from "@/lib/wall";
 import { getWallBypassSettings, isValidWallBypassSuffix, saveWallBypassSettings } from "@/lib/wall";
 import { type NextRequest, NextResponse } from "next/server";
+import { auditMutation } from "./audit";
 
 function isAuthorized(request: NextRequest) {
   return isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
@@ -13,7 +14,7 @@ function unauthorized() {
 
 export function bypassHandlers(board: ModerationBoard) {
   async function GET(request: NextRequest) {
-    if (!isAuthorized(request)) return unauthorized();
+    if (!(await isAuthorized(request))) return unauthorized();
 
     try {
       return NextResponse.json(
@@ -26,7 +27,7 @@ export function bypassHandlers(board: ModerationBoard) {
   }
 
   async function PATCH(request: NextRequest) {
-    if (!isAuthorized(request)) return unauthorized();
+    if (!(await isAuthorized(request))) return unauthorized();
 
     const payload = (await request.json().catch(() => null)) as {
       suffix?: unknown;
@@ -55,5 +56,5 @@ export function bypassHandlers(board: ModerationBoard) {
       return NextResponse.json({ error: "Could not save bypass settings." }, { status: 503 });
     }
   }
-  return { GET, PATCH };
+  return { GET, PATCH: auditMutation(`admin.${board}.bypass.patch`, PATCH) };
 }

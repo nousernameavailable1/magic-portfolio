@@ -18,6 +18,7 @@ class AgentTests(unittest.TestCase):
         self.state.start()
         self.environment = patch.dict(os.environ, {"HOST_AGENT_TOKEN": "a" * 64})
         self.environment.start()
+        agent.log_snapshot = None
         agent.status = {"state": "idle", "phase": "Ready", "updatedAt": None, "output": ""}
 
     def tearDown(self):
@@ -59,12 +60,21 @@ class AgentTests(unittest.TestCase):
         agent.UPDATE_LOCK.acquire()
         with patch.object(agent, "run", return_value=(0, "done")) as run:
             agent.update()
-        self.assertEqual([call.args[0] for call in run.call_args_list], [["pull"], ["up", "-d"]])
+        self.assertEqual([call.args[0] for call in run.call_args_list], [["pull"], ["up", "-d", "--wait", "--wait-timeout", "150"], ["exec", "-T", "portfolio", "node", "scripts/readiness.mjs"]])
         self.assertEqual(agent.status["state"], "succeeded")
         self.assertIn('"succeeded"', agent.STATE.read_text())
         self.assertIn("$ docker compose pull", agent.status["output"])
         self.assertIn("$ docker compose up -d", agent.status["output"])
-        self.assertEqual(agent.status["output"].count("done"), 2)
+        self.assertEqual(agent.status["output"].count("done"), 3)
+
+    def test_unready_site_does_not_report_success(self):
+        agent.UPDATE_LOCK.acquire()
+        with patch.object(agent, "run", side_effect=[(0, "pulled"), (0, "up"), (1, "not ready")]):
+            agent.update()
+        self.assertEqual(agent.status["state"], "failed")
+        self.assertIn("checking website failed", agent.status["phase"])
+        self.assertIn("not ready", agent.status["output"])
+        self.assertFalse(agent.UPDATE_LOCK.locked())
 
     def test_live_output_preserves_previous_phase_and_is_persisted(self):
         agent.status["output"] = "pull complete\n$ docker compose up -d\n"
@@ -130,7 +140,7 @@ class AgentTests(unittest.TestCase):
             worker.start()
             try:
                 with patch.object(agent, "run", return_value=(0, "container log")) as run:
-                    for method, path in [("GET", "/status"), ("POST", "/update"), ("GET", "/health")]:
+                    for method, path in [("GET", "/status"), ("GET", "/progress"), ("POST", "/update"), ("GET", "/health")]:
                         for token in ["", "Bearer wrong"]:
                             client = http.client.HTTPConnection(*server.server_address)
                             client.request(method, path, headers={"Authorization": token})
@@ -139,12 +149,15 @@ class AgentTests(unittest.TestCase):
                             response.read()
                             client.close()
                     run.assert_not_called()
-                    for path in ["/health", "/status"]:
+                    for path in ["/health", "/progress", "/status", "/status"]:
                         client = http.client.HTTPConnection(*server.server_address)
                         client.request("GET", path, headers={"Authorization": "Bearer " + "a" * 64})
                         response = client.getresponse()
                         self.assertEqual(response.status, 200)
-                        response.read()
+                        payload = response.read()
+                        if path == "/progress":
+                            self.assertNotIn(b'"logs"', payload)
+                            self.assertFalse(run.called)
                         client.close()
                     self.assertEqual(run.call_count, 1)
                     self.assertEqual(run.call_args.args[0], ["logs", "--no-color", "--timestamps", "--tail", "200"])

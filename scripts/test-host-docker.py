@@ -10,8 +10,8 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = "portfolio-host-smoke:local"
 PREFIX = "codex-host-smoke-" + uuid.uuid4().hex[:10]
+IMAGE = PREFIX + ":local"
 PROJECT = PREFIX + "-site"
 BRIDGE = PREFIX + "-bridge"
 CLIENT = PREFIX + "-client"
@@ -91,11 +91,17 @@ def main():
         compose = ["compose", "-p", bridge_project, "-f", str(compose_file)]
         fixture = folder / "docker-compose.yml"
 
-        def write_fixture(version, image="alpine:3.22"):
+        def write_fixture(version, image=Path(ROOT / "Dockerfile").read_text().split()[1]):
             fixture_model = json.loads(json.dumps(model)) if unified else {"services": {}}
-            fixture_model["services"]["site"] = {
+            fixture_model["services"]["portfolio"] = {
                 "image": image,
-                "command": ["sh", "-c", f"echo smoke-{version}; exec sleep 3600"],
+                "working_dir": "/app",
+                "command": ["node", "-e",
+                    "const fs = require('node:fs');fs.mkdirSync('scripts',{recursive:true});"
+                    f"fs.writeFileSync('scripts/readiness.mjs',{json.dumps((ROOT / 'scripts/readiness.mjs').read_text())});"
+                    f"console.log('smoke-{version}');"
+                    "require('node:http').createServer((req,res)=>{res.writeHead(req.url==='/api/ready'?204:404);res.end()}).listen(3000);"],
+                "healthcheck": {"test": ["CMD", "node", "scripts/readiness.mjs"], "interval": "2s", "timeout": "6s"},
             }
             if unified:
                 # A profile accidentally enabled by .env/inheritance would pull this
@@ -133,13 +139,13 @@ def main():
             result = wait_for_job()
             assert result["state"] == "succeeded", result
             assert "smoke-v1" in status()["logs"]
-            original_site = docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=site")
+            original_site = docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=portfolio")
             print("PASS: real compose pull + up and read-only container logs", flush=True)
             write_fixture("v2")
             assert request("POST", "/update")["status"] == 202
             result = wait_for_job()
             assert result["state"] == "succeeded", result
-            replacement = docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=site")
+            replacement = docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=portfolio")
             assert replacement and replacement != original_site
             assert docker(*compose, "ps", "-q", "host-bridge") == bridge_id
             assert "smoke-v2" in status()["logs"]
@@ -155,18 +161,19 @@ def main():
             assert request("POST", "/update")["status"] == 202
             result = wait_for_job()
             assert result["state"] == "failed" and "pull failed" in result["phase"], result
-            assert docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=site") == replacement
+            assert docker("ps", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=portfolio") == replacement
             print("PASS: failed image pull leaves existing site container untouched", flush=True)
         finally:
             # Every resource is scoped to this invocation's randomly generated project names.
             docker("rm", "-f", CLIENT, check=False)
-            for container in docker("ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=site", check=False).split():
+            for container in docker("ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}", "--filter", "label=com.docker.compose.service=portfolio", check=False).split():
                 docker("rm", "-f", container)
             docker(*compose, "--profile", "host", "down", "--volumes")
             if not unified:
                 for network in docker("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={PROJECT}", check=False).split():
                     docker("network", "rm", network)
             docker("volume", "rm", VOLUME)
+            docker("image", "rm", IMAGE)
             print("Cleaned up disposable containers, networks and volumes.", flush=True)
 
 

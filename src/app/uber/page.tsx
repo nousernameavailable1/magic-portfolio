@@ -38,7 +38,7 @@ export default async function RidePage({ searchParams }: PageProps<"/uber">) {
       : 1;
   const [rating, text, reviews] = await Promise.all([
     getDriverRating().catch(() => null),
-    getSiteText(),
+    getSiteText("uber"),
     getRideReviews({ page }).catch(() => null),
   ]);
   return (

@@ -1,10 +1,12 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { InvoiceValidationError, parseInvoice } from "@/lib/invoice-document";
 import {
   type InvoiceCommand,
   InvoiceConflictError,
   InvoiceNotFoundError,
   changeInvoice,
+  getAdminInvoice,
 } from "@/lib/invoices";
 import { revalidatePath } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
@@ -35,11 +37,24 @@ function parseCommand(value: unknown): InvoiceCommand {
   }
 }
 
-export async function PATCH(
+export async function GET(
   request: NextRequest,
   { params }: RouteContext<"/api/admin/invoices/[id]">,
 ) {
-  if (!isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)) {
+  if (!(await isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)))
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  try {
+    const invoice = await getAdminInvoice((await params).id);
+    return invoice
+      ? NextResponse.json({ invoice }, { headers: { "Cache-Control": "no-store" } })
+      : NextResponse.json({ error: "Invoice not found." }, { status: 404 });
+  } catch {
+    return NextResponse.json({ error: "Invoice unavailable." }, { status: 503 });
+  }
+}
+
+async function patch(request: NextRequest, { params }: RouteContext<"/api/admin/invoices/[id]">) {
+  if (!(await isValidAdminSession(request.cookies.get(ADMIN_SESSION_COOKIE)?.value))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
@@ -69,3 +84,5 @@ export async function PATCH(
     return NextResponse.json({ error: "Could not update this invoice." }, { status: 503 });
   }
 }
+
+export const PATCH = auditMutation("admin.invoices.patch", patch);

@@ -1,5 +1,4 @@
 import { DesktopPageHeading } from "@/components/public/DesktopPageHeading";
-import desktop from "@/components/public/public-pages.module.scss";
 import { getPublicNotes } from "@/lib/notes";
 import { getSiteText } from "@/lib/site-text";
 import { baseURL } from "@/resources";
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const title = "Notes";
 export async function generateMetadata() {
-  const text = await getSiteText();
+  const text = await getSiteText("notes");
   return Meta.generate({
     title,
     description: text["notes.description"],
@@ -29,7 +28,7 @@ function formatDate(value: string) {
 }
 
 export default async function NotesPage() {
-  const [notes, text] = await Promise.all([getPublicNotes(), getSiteText()]);
+  const [notes, text] = await Promise.all([getPublicNotes(), getSiteText("notes")]);
 
   return (
     <main className={styles.page}>
@@ -38,12 +37,6 @@ export default async function NotesPage() {
         title="Notes"
         description={text["notes.description"]}
       />
-      <header className={`${styles.intro} ${desktop.mobileHeading}`}>
-        <span className={styles.eyebrow}>Notebook</span>
-        <h1>Notes</h1>
-        <p>{text["notes.description"]}</p>
-      </header>
-
       <section className={styles.notes} aria-label="Published notes">
         {notes.length === 0 ? (
           <p className={styles.empty}>{text["notes.emptyDescription"]}</p>

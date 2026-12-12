@@ -8,6 +8,6 @@ export const metadata: Metadata = {
 };
 
 export default async function TerminalPage() {
-  const text = await getSiteText();
+  const text = await getSiteText("terminal");
   return <FakeTerminal description={text["terminal.description"]} />;
 }

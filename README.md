@@ -15,47 +15,32 @@ portfolio built with Next.js, React, TypeScript, PostgreSQL, and Once UI.
 
 ## Local development
 
-Next.js 16 requires Node.js 20.9 or newer. Install the project dependencies and start the local
-server:
-
-```sh
-npm install
-npm run dev
-```
-
-The database-backed features require PostgreSQL. A local database can be started from the provided
-example:
-
-```sh
-cp .env.example .env
-docker compose -f docker-compose.dev.yml.example up -d
-```
-
-Configure `.env.local` with the matching `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and
-`DB_PASSWORD` values, plus any access, admin, or Cloudflare settings needed for the features you
-want to exercise. Real environment files are ignored by Git.
+Use Node.js 22 and PostgreSQL 16. Run `npm ci`, then follow the
+[database and configuration guide](docs/database.md) before `npm run dev`.
+Public route permissions require an initialized database. Use a dedicated
+development database and keep real credentials out of Git.
 
 ## Content and configuration
 
 - Site content: `src/resources/content.tsx`
-- Theme, routes, and sharing: `src/resources/once-ui.config.ts`
+- Theme and sharing settings in `src/resources/once-ui.config.ts`
 - Blog posts: `src/app/blog/posts/*.mdx`
 - Project case studies: `src/app/projects/projects/*.mdx`
-- Default protected-page prefixes: `src/lib/page-access-routes.ts`
-- Public route map and lock defaults: `src/lib/public-routes.ts`
+- Public route defaults in `src/lib/route-registry.ts` and effective permissions in `src/lib/public-routes.ts`
 
-The admin area is available at `/admin`. Database tables and migrations are initialized by
-`src/lib/database.ts`.
+Open `/admin` to manage the site. Repository MDX is trusted executable content. Keep visitor submissions and editable database text out of the MDX compiler.
 
 ## Quality checks
 
 ```sh
 npm run lint
 npm run typecheck
+npm test
+python -B -m unittest discover -s deploy/host-agent -p "test_*.py"
 npm run build
 ```
 
-The production build also generates the code metrics consumed by the Statistics page.
+Development startup and the production build generate the code metrics consumed by the Statistics page.
 
 ## Self-hosted deployment
 
@@ -67,19 +52,10 @@ without QEMU. Separate caches are kept per image and architecture. After all bui
 succeed, publish jobs combine their digests, verify both platforms, and update the
 commit-SHA and `latest` tags.
 
-The production examples use Docker, PostgreSQL, and Caddy:
-
-```sh
-cp docker-compose.yml.example docker-compose.yml
-cp Caddyfile.example Caddyfile
-cp .env.example .env
-docker compose up -d
-```
-
-Set strong values in `.env` and confirm the hostname in `Caddyfile` before starting the stack.
-Fakemail uses Cloudflare Email Routing on `temp.kadli.org`, while personal `@kadli.org`
-mail stays on iCloud. Follow the [Fakemail setup and migration guide](docs/fakemail.md)
-and configure the values in `.env.example`.
+Use the [database and configuration guide](docs/database.md) for a fresh installation
+or an upgrade. Back up the existing database, provision the two application roles
+and run migrations before serving traffic with the new image. See the
+[Fakemail setup guide](docs/fakemail.md) for optional Cloudflare Email Routing.
 
 For read-only container logs and a fixed **Pull latest & deploy** button in the admin
 sidebar, follow the [Docker host bridge setup](deploy/host-agent/README.md). The bridge

@@ -7,13 +7,10 @@ type AccessPageProps = {
   searchParams: Promise<{ next?: string | string[] }>;
 };
 
-function getReturnPath(value: string | string[] | undefined) {
-  const next = Array.isArray(value) ? value[0] : value;
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
+import { getReturnPath } from "@/lib/return-path";
 
 export default async function AccessPage({ searchParams }: AccessPageProps) {
-  const [params, text] = await Promise.all([searchParams, getSiteText()]);
+  const [params, text] = await Promise.all([searchParams, getSiteText("access")]);
 
   return (
     <PageAccessForm

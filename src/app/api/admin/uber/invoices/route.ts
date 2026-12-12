@@ -1,4 +1,5 @@
 import { ADMIN_SESSION_COOKIE, isValidAdminSession } from "@/lib/admin-auth";
+import { auditMutation } from "@/lib/audit";
 import { InvoiceValidationError } from "@/lib/invoice-document";
 import { parseRideInvoiceTemplate } from "@/lib/ride-invoice-template";
 import {
@@ -14,7 +15,8 @@ function isAuthorized(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  if (!(await isAuthorized(request)))
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   try {
     return NextResponse.json(await getRideInvoiceSettings(person.name), {
@@ -25,8 +27,9 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+async function patch(request: NextRequest) {
+  if (!(await isAuthorized(request)))
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   const payload = (await request.json().catch(() => null)) as {
     enabled?: unknown;
@@ -48,3 +51,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Could not save the invoice setting." }, { status: 503 });
   }
 }
+
+export const PATCH = auditMutation("admin.uber.invoices.patch", patch);

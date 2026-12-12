@@ -88,7 +88,6 @@
   flex: 1;
   font: inherit;
   min-width: 0;
-  outline: 0;
   padding: 0;
 }
 
@@ -171,7 +170,7 @@
 .screen { padding: 2rem; min-height: 26rem; }
 .prompt { color: var(--public-accent); font-weight: 400; }
 .commandInput { caret-color: var(--public-accent); }
-.commandInput:focus-visible { outline: none !important; box-shadow: none; }
+.commandInput:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
 
 
 @media (max-width: 48rem) {

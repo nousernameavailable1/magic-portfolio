@@ -5,7 +5,7 @@ import desktop from "@/components/public/public-pages.module.scss";
 import { getPublicRouteStates } from "@/lib/public-routes";
 import { getSiteText } from "@/lib/site-text";
 import { about, baseURL, person, work } from "@/resources";
-import { Column, Heading, Meta, Schema } from "@once-ui-system/core";
+import { Column, Meta, Schema } from "@once-ui-system/core";
 
 export async function generateMetadata() {
   return Meta.generate({
@@ -20,7 +20,7 @@ export async function generateMetadata() {
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
-  const [text, routes] = await Promise.all([getSiteText(), getPublicRouteStates()]);
+  const [text, routes] = await Promise.all([getSiteText("projects"), getPublicRouteStates()]);
   return (
     <Column className={desktop.page} maxWidth="m" paddingTop="24">
       <Schema
@@ -41,14 +41,6 @@ export default async function ProjectsPage() {
         title="Projects"
         description={text["projects.description"]}
       />
-      <Heading
-        className={desktop.mobileHeading}
-        marginBottom="l"
-        variant="heading-strong-xl"
-        align="center"
-      >
-        {work.title}
-      </Heading>
       <Projects
         text={text}
         portfolioPreview={

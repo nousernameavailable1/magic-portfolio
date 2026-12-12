@@ -1,10 +1,9 @@
 import { PrivateNoteAccessForm } from "@/components/notes/PrivateNoteAccessForm";
-import { getNoteSessionCookieName, isValidNoteSession } from "@/lib/note-auth";
-import { getNoteAccessRecordBySlug, getNoteBySlug } from "@/lib/notes";
+import { getAuthorizedNote } from "@/lib/notes";
 import { baseURL } from "@/resources";
 import { Meta } from "@once-ui-system/core";
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "../notes.module.scss";
@@ -22,20 +21,16 @@ function formatDate(value: string) {
 
 export async function generateMetadata({ params }: NotePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const access = await getNoteAccessRecordBySlug(slug);
-  if (!access) return {};
-  const session = (await cookies()).get(getNoteSessionCookieName(access.id))?.value;
-  const canRead = access.public || isValidNoteSession(session, access.id, access.passwordHash);
-  if (!canRead) {
+  const result = await getAuthorizedNote(slug);
+  if (!result) return {};
+  if (result.locked) {
     return {
       title: "Private note",
       description: "This note requires its own access password.",
       robots: { index: false, follow: false },
     };
   }
-  const note = await getNoteBySlug(slug);
-  if (!note) return {};
-
+  const { note } = result;
   return {
     ...Meta.generate({
       title: note.title,
@@ -50,17 +45,10 @@ export async function generateMetadata({ params }: NotePageProps): Promise<Metad
 
 export default async function NotePage({ params }: NotePageProps) {
   const { slug } = await params;
-  const access = await getNoteAccessRecordBySlug(slug);
-  if (!access) notFound();
-  if (!access.public) {
-    const session = (await cookies()).get(getNoteSessionCookieName(access.id))?.value;
-    if (!isValidNoteSession(session, access.id, access.passwordHash)) {
-      return <PrivateNoteAccessForm enabled={Boolean(access.passwordHash)} slug={access.slug} />;
-    }
-  }
-  const note = await getNoteBySlug(slug);
-  if (!note) notFound();
-
+  const result = await getAuthorizedNote(slug);
+  if (!result) notFound();
+  if (result.locked) return <PrivateNoteAccessForm enabled={result.enabled} slug={slug} />;
+  const { note } = result;
   const displayDate = note.publishedAt ?? note.updatedAt;
 
   return (

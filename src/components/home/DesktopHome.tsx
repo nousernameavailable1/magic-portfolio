@@ -1,6 +1,6 @@
 import { type PublicRouteState, getPublicRouteStates } from "@/lib/public-routes";
 import { about, home, person } from "@/resources";
-import { getProjectPosts } from "@/utils/utils";
+import { getListings } from "@/utils/utils";
 import { Avatar } from "@once-ui-system/core";
 import Link from "next/link";
 import { HiArrowDown, HiArrowRight, HiArrowUpRight, HiChevronDown } from "react-icons/hi2";
@@ -62,7 +62,9 @@ export async function DesktopHome({
   const routes = (await getPublicRouteStates()).filter((route) => route.listed);
   const topLevelRoutes = routes.filter((route) => route.path === "/" || !route.parent);
   const featuredProject = home.featured.display
-    ? getProjectPosts().find((project) => `/projects/${project.slug}` === home.featured.href)
+    ? (await getListings("projects")).find(
+        (project) => `/projects/${project.slug}` === home.featured.href,
+      )
     : undefined;
   const isPortfolio = featuredProject?.slug === "magic-portfolio";
   const previewRoutes = topLevelRoutes.filter((route) =>
@@ -96,7 +98,7 @@ export async function DesktopHome({
             </a>
           </div>
         </div>
-        {home.featured.display && (
+        {featuredProject && (
           <Link
             className={styles.featured}
             href={home.featured.href}

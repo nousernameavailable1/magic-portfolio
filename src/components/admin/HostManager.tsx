@@ -19,14 +19,13 @@ type HostStatus = {
   phase: string;
   updatedAt: string | null;
   output: string;
-  logs: string;
   logsError: string | null;
 };
 
 const stateLabels = {
   idle: "Ready to deploy",
   running: "Deployment in progress",
-  succeeded: "Deployment completed",
+  succeeded: "Website readiness verified",
   failed: "Deployment failed",
 };
 
@@ -58,21 +57,29 @@ export function HostManager() {
   const outputViewport = useRef<HTMLPreElement>(null);
   const followOutput = useRef(true);
 
+  const lastLogs = useRef(0);
+  const running = status?.state === "running";
   const refresh = useCallback(async () => {
-    if (inFlight.current || submitting.current) return;
+    if (document.hidden || inFlight.current || submitting.current) return;
+    const progressOnly = Date.now() - lastLogs.current < 29000;
     const controller = new AbortController();
     inFlight.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), 18000);
     try {
       const response = await fetch("/api/admin/host", {
         cache: "no-store",
+        headers: progressOnly ? { "X-Host-View": "progress" } : {},
         signal: controller.signal,
       });
       const data = await responseData(response);
       if (!response.ok) throw new Error(data.error || "Host unavailable.");
       if (inFlight.current !== controller) return;
-      setStatus(data);
-      if (!data.logsError) setLines(buffer.current.append(data.logs));
+      const { logs, ...next } = data;
+      setStatus((previous) => ({ ...previous, ...next }));
+      if (typeof logs === "string") {
+        lastLogs.current = Date.now();
+        if (!data.logsError) setLines(buffer.current.append(logs));
+      }
       setCheckedAt(new Date());
       setConnectionError("");
     } catch (cause) {
@@ -86,14 +93,20 @@ export function HostManager() {
   }, []);
 
   useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (!running) lastLogs.current = 0;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 5000);
+    const timer = window.setInterval(() => void refresh(), running ? 5000 : 30000);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(timer);
       inFlight.current?.abort();
       inFlight.current = null;
     };
-  }, [refresh]);
+  }, [refresh, running]);
 
   const services = useMemo(
     () => Array.from(new Set(lines.map((line) => line.service))).sort(),
@@ -163,16 +176,19 @@ export function HostManager() {
   const phaseLabels: Record<string, string> = {
     Queued: "Deployment queued. Waiting for Docker Compose…",
     pull: "Downloading the latest published images…",
-    up: "Restarting services with the downloaded images…",
+    "starting services": "Restarting services and waiting for healthy containers…",
+    "checking website": "Checking website and database readiness…",
   };
   const step =
     status?.state === "succeeded"
-      ? 3
-      : status?.phase.startsWith("up")
-        ? 2
-        : status?.phase.startsWith("pull")
-          ? 1
-          : 0;
+      ? 4
+      : status?.phase.startsWith("checking website")
+        ? 3
+        : status?.phase.startsWith("starting services")
+          ? 2
+          : status?.phase.startsWith("pull")
+            ? 1
+            : 0;
 
   return (
     <div className={styles.host}>
@@ -196,7 +212,7 @@ export function HostManager() {
               : "Connecting to host"}
         </span>
         <span>
-          Auto-refresh · 5s
+          Auto-refresh · {running ? "5s" : "30s"}
           {checkedAt && (
             <>
               {" "}
@@ -241,14 +257,14 @@ export function HostManager() {
             </span>
           </div>
           <ol className={styles.steps} aria-label="Deployment progress">
-            {["Pull images", "Restart services", "Complete"].map((label, index) => (
+            {["Pull images", "Restart services", "Verify site", "Complete"].map((label, index) => (
               <li
                 key={label}
                 data-active={step === index + 1}
-                data-complete={step > index + 1 || step === 3}
+                data-complete={step > index + 1 || step === 4}
               >
                 <span>
-                  {step > index + 1 || step === 3 ? (
+                  {step > index + 1 || step === 4 ? (
                     <FiCheck aria-hidden="true" />
                   ) : (
                     `0${index + 1}`
@@ -430,7 +446,7 @@ export function HostManager() {
           <span>
             {visibleLines.length.toLocaleString()} of {lines.length.toLocaleString()} buffered lines
           </span>
-          <span>200 lines / service per poll · Up to 2,000 lines retained</span>
+          <span>200 lines / service every 30s · Up to 2,000 lines retained</span>
         </footer>
       </section>
     </div>

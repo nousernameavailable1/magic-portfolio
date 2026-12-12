@@ -1,5 +1,4 @@
 import type { About, Blog, Gallery, Home, Person, Social, Work } from "@/types";
-import { Line, Row, Text } from "@once-ui-system/core";
 
 const person: Person = {
   firstName: "Talal",
@@ -55,26 +54,10 @@ const home: Home = {
   label: "Home",
   title: `${person.name}`,
   description: `Portfolio website showcasing my work as a ${person.role}`,
-  headline: <>Doomscrolling reddit...</>,
   featured: {
     display: true,
-    title: (
-      <Row gap="12" vertical="center">
-        <strong className="ml-4">Oracle cloud</strong>{" "}
-        <Line background="brand-alpha-strong" vert height="20" />
-        <Text marginRight="4" onBackground="brand-medium">
-          Featured work
-        </Text>
-      </Row>
-    ),
     href: "/projects/magic-portfolio",
   },
-  subline: (
-    <>
-      **This site still contains the original template content** <br /> ***Most of the descriptions
-      and text are pregenerated and irrelevant.***
-    </>
-  ),
 };
 
 const about: About = {
@@ -92,140 +75,25 @@ const about: About = {
   intro: {
     display: true,
     title: "Introduction",
-    description: (
-      <>
-        {person.firstName} is a {person.location.split("/")[1]?.replace("_", " ")}-based{" "}
-        {person.role.toLowerCase()} with a passion for being bored.
-      </>
-    ),
   },
   work: {
     display: true, // set to false to hide this section
     title: "Work Experience",
-    experiences: [
-      {
-        company: "Modo technologies",
-        timeframe: "2026 - 2026",
-        role: "Intern",
-        achievements: [
-          <span key="sales-or-something">Did some sales or something.</span>,
-          <span key="cold-mailing">
-            SpEarHeDead tHe UsE oF cOlD mAilInG aS a OpTIoN tO iNcREaSe CusTomEr bAsE.
-          </span>,
-        ],
-        images: [
-          // optional: leave the array empty if you don't want to display images
-          {
-            src: "/images/about/sales-outreach.jpg",
-            alt: "Hands typing on a laptop showing an email marketing dashboard",
-            width: 16,
-            height: 9,
-          },
-        ],
-      },
-      {
-        company: "-",
-        timeframe: "2008 - 2026",
-        role: "what exactly do you expect a child to be doing...",
-        achievements: [
-          <span key="never-broken-bone">never broken a bone.</span>,
-          <span key="sleep-14-hours">slept for 14 hours in one day.</span>,
-        ],
-        images: [],
-      },
-    ],
   },
   studies: {
     display: true, // set to false to hide this section
     title: "Studies",
-    institutions: [
-      {
-        name: "Al Diyafah High School",
-        description: <>High school qualifications, notably igcse and A-levels.</>,
-      },
-      {
-        name: "Who can say....",
-        description: <>Inshallah...</>,
-      },
-    ],
   },
   technical: {
     display: true, // set to false to hide this section
     title: "Technical skills",
-    skills: [
-      {
-        title: "Oracle cloud infrastructure",
-        description: <>Able to navigate oci interface and manage basic cloud resources.</>,
-        tags: [
-          {
-            name: "OCI",
-            icon: "oracle",
-          },
-        ],
-        // optional: leave the array empty if you don't want to display images
-        images: [
-          {
-            src: "/images/about/oci-dashboard.png",
-            alt: "Oracle Cloud Console home dashboard with Build and Resources widgets",
-            width: 16,
-            height: 9,
-          },
-          {
-            src: "/images/about/oci-console.png",
-            alt: "Oracle Cloud Console virtual machine instance configuration",
-            width: 16,
-            height: 9,
-          },
-        ],
-      },
-      {
-        title: "Linux server management",
-        description: (
-          <>
-            Maintaining and optimizing Linux servers for running vpns, private cloud, minecraft
-            servers, website infrastructure and prob some more things i cant remember.
-          </>
-        ),
-        tags: [
-          {
-            name: "Ubuntu",
-            icon: "ubuntu",
-          },
-          {
-            name: "Node.js",
-            icon: "nodejs",
-          },
-          {
-            name: "OpenVPN",
-            icon: "openvpn",
-          },
-          {
-            name: "Wireguard",
-            icon: "wireguard",
-          },
-          {
-            name: "Seafile",
-            icon: "seafile",
-          },
-        ],
-        // optional: leave the array empty if you don't want to display images
-        images: [
-          {
-            src: "/images/about/linux-terminal.png",
-            alt: "Linux terminal running htop with CPU, memory, and process statistics",
-            width: 16,
-            height: 9,
-          },
-        ],
-      },
-    ],
   },
 };
 
 const blog: Blog = {
   path: "/blog",
   label: "Blog",
-  title: "Writing about absoulutely nothing...",
+  title: "Writing about absolutely nothing…",
   description: `Read what ${person.name} has been up to recently`,
   // Create new blog posts by adding a new .mdx file to app/blog/posts
   // All posts will be listed on the /blog route
@@ -237,7 +105,6 @@ const work: Work = {
   title: `Projects – ${person.name}`,
   description: `Design and dev projects by ${person.name}`,
   // Create new project pages by adding an .mdx file to app/projects/projects.
-  // All projects are listed on /projects; the disabled home sections can feature them too.
 };
 
 const gallery: Gallery = {

@@ -1,4 +1,5 @@
 import "server-only";
+import { listQuery } from "./list-page";
 
 import { database } from "@/lib/database";
 import {
@@ -44,14 +45,26 @@ export function validateRandomMessageInput(input: RandomMessageInput) {
   return null;
 }
 
-export async function getAllRandomMessages() {
+export async function getAllRandomMessages(params: URLSearchParams) {
   const db = await database();
-  const result = await db.query<RandomMessageRow>(`
-    SELECT id, body, category, source, active, created_at, updated_at
-    FROM random_messages
-    ORDER BY updated_at DESC, id DESC
-  `);
-  return result.rows.map(mapRandomMessage);
+  const { limit, offset, search } = listQuery(params);
+  const { rows } = await db.query<
+    RandomMessageRow & { total: number; active_count: number; categories: number }
+  >(
+    `
+ WITH filtered AS (SELECT id,body,category,source,active,created_at,updated_at FROM random_messages
+ WHERE ($1='all' OR category=$1) AND strpos(lower(concat_ws(' ',body,source)),lower($2))>0)
+ SELECT *,count(*) OVER()::int AS total,count(*) FILTER(WHERE active) OVER()::int AS active_count,
+ (SELECT count(DISTINCT category)::int FROM filtered WHERE active) AS categories
+ FROM filtered ORDER BY updated_at DESC,id DESC LIMIT $3 OFFSET $4`,
+    [params.get("category") || "all", search, limit, offset],
+  );
+  return {
+    messages: rows.map(mapRandomMessage),
+    total: rows[0]?.total ?? 0,
+    active: rows[0]?.active_count ?? 0,
+    categories: rows[0]?.categories ?? 0,
+  };
 }
 
 export async function getRandomMessage(category?: RandomMessageCategory) {
@@ -61,8 +74,8 @@ export async function getRandomMessage(category?: RandomMessageCategory) {
       SELECT id, body, category, source, active, created_at, updated_at
       FROM random_messages
       WHERE active = TRUE AND ($1::text IS NULL OR category = $1)
-      ORDER BY RANDOM()
-      LIMIT 1
+      ORDER BY id
+      LIMIT 1 OFFSET (SELECT floor(random()*count(*))::bigint FROM random_messages WHERE active AND ($1::text IS NULL OR category=$1))
     `,
     [category ?? null],
   );

@@ -6,8 +6,19 @@ import Link from "next/link";
 
 import type { ModerationBoard, RideReview, WallStatus, WallSubmission } from "@/lib/wall";
 import { person } from "@/resources";
-import { Avatar, Button, Column, Row, Text, Textarea, useToast } from "@once-ui-system/core";
+import {
+  Avatar,
+  Button,
+  Column,
+  IconButton,
+  Input,
+  Row,
+  Text,
+  Textarea,
+  useToast,
+} from "@once-ui-system/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FiSearch } from "react-icons/fi";
 import { WallBypassSettings } from "./WallBypassSettings";
 import styles from "./wall.module.scss";
 
@@ -30,6 +41,10 @@ type ModerationItem = WallSubmission & Partial<Pick<RideReview, "stars" | "revie
 export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) {
   const uber = board === "uber";
   const endpoint = `/api/admin/${board}`;
+  const [search, setSearch] = useState("");
+  const [pages, setPages] = useState<number[]>([]);
+  const [next, setNext] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<WallStatus>("pending");
   const [submissions, setSubmissions] = useState<ModerationItem[]>([]);
   const [approvalComments, setApprovalComments] = useState<Record<number, string>>({});
@@ -51,11 +66,21 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
       setSubmissions([]);
       setLoadError(null);
       try {
-        const response = await fetch(`${endpoint}?status=${nextStatus}`, { cache: "no-store" });
-        const data = (await response.json()) as { submissions?: ModerationItem[]; error?: string };
+        const response = await fetch(
+          `${endpoint}?status=${nextStatus}&q=${encodeURIComponent(search)}&before=${pages.at(-1) ?? ""}`,
+          { cache: "no-store" },
+        );
+        const data = (await response.json()) as {
+          submissions?: ModerationItem[];
+          total: number;
+          next: number | null;
+          error?: string;
+        };
         if (currentRequest !== requestNumber.current) return;
         if (!response.ok) throw new Error(data.error);
         setSubmissions(data.submissions ?? []);
+        setTotal(data.total);
+        setNext(data.next);
       } catch (error) {
         if (currentRequest !== requestNumber.current) return;
         setLoadError(error instanceof Error ? error.message : "Could not load submissions.");
@@ -67,11 +92,15 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
         if (currentRequest === requestNumber.current) setLoading(false);
       }
     },
-    [status, endpoint],
+    [status, endpoint, search, pages],
   );
 
   useEffect(() => {
-    void loadSubmissions();
+    const timer = setTimeout(() => void loadSubmissions(), 160);
+    return () => {
+      requestNumber.current++;
+      clearTimeout(timer);
+    };
   }, [loadSubmissions]);
 
   const changeStatus = async (
@@ -136,6 +165,7 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
   };
 
   const remove = async (submission: WallSubmission) => {
+    if (!window.confirm("Permanently delete this submission?")) return;
     setBusyAction({ id: submission.id, action: "delete" });
     try {
       const response = await fetch(`${endpoint}?id=${submission.id}`, { method: "DELETE" });
@@ -153,6 +183,7 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
   };
 
   const clearLikes = async (submission: WallSubmission) => {
+    if (!window.confirm("Remove every reaction to this message?")) return;
     setBusyAction({ id: submission.id, action: "clear-likes" });
     try {
       const response = await fetch(`/api/admin/wall/reactions?id=${submission.id}`, {
@@ -176,6 +207,7 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
   };
 
   const selectStatus = (nextStatus: WallStatus) => {
+    setPages([]);
     setStatus(nextStatus);
   };
 
@@ -232,9 +264,45 @@ export function WallModeration({ board = "wall" }: { board?: ModerationBoard }) 
             Refresh
           </Button>
         </Row>
+        <div className={styles.moderationSearch}>
+          <Input
+            id={`${board}-search`}
+            className={styles.searchInput}
+            height="xs"
+            hasPrefix={<FiSearch aria-hidden="true" />}
+            aria-label="Search submissions"
+            type="search"
+            placeholder="Search submissions"
+            value={search}
+            onChange={(e) => {
+              setPages([]);
+              setSearch(e.target.value);
+            }}
+          />
+          <Text variant="label-default-s" onBackground="neutral-weak" aria-live="polite">
+            {loading ? "Loading…" : `${total} ${total === 1 ? "result" : "results"}`}
+          </Text>
+          <nav aria-label="Submission pages" className={styles.searchPages}>
+            <IconButton
+              aria-label="Previous page"
+              icon="chevronLeft"
+              size="s"
+              variant="secondary"
+              disabled={loading || !!busyAction || !pages.length}
+              onClick={() => setPages((p) => p.slice(0, -1))}
+            />
+            <IconButton
+              aria-label="Next page"
+              icon="chevronRight"
+              size="s"
+              variant="secondary"
+              disabled={loading || !!busyAction || !next}
+              onClick={() => next && setPages((p) => [...p, next])}
+            />
+          </nav>
+        </div>
         <WallBypassSettings board={board} />
       </div>
-
       {loadError && (
         <div className={styles.moderationEmpty} role="alert">
           <h2>{uber ? "Could not load the reviews." : "Could not load the wall."}</h2>

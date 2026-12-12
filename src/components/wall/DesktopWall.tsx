@@ -15,6 +15,7 @@ import {
 } from "react-icons/hi2";
 import styles from "./DesktopWall.module.scss";
 
+const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 const prompts = [
   "What’s on your mind?",
   "What should I build next?",
@@ -31,7 +32,12 @@ type DesktopWallProps = {
   submissions: WallSubmission[];
   loading: boolean;
   submitting: boolean;
-  reactingId: number | null;
+  reacting: Set<number>;
+  page: number;
+  total: number;
+  setPage: (page: number) => void;
+  sort: "recent" | "loved";
+  setSort: (sort: "recent" | "loved") => void;
   error: string | null;
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onRefresh: () => Promise<void>;
@@ -46,13 +52,18 @@ export function DesktopWall({
   submissions,
   loading,
   submitting,
-  reactingId,
+  reacting,
+  page,
+  setPage,
+  total,
+  sort,
+  setSort,
   error,
   onSubmit,
   onRefresh,
   onReact,
 }: DesktopWallProps) {
-  const [sort, setSort] = useState<"recent" | "loved">("recent");
+  const busy = loading || reacting.size > 0;
   const [prompt, setPrompt] = useState(0);
   const [sent, setSent] = useState(false);
   const wasSubmitting = useRef(false);
@@ -67,14 +78,6 @@ export function DesktopWall({
     const timer = setTimeout(() => setSent(false), 3000);
     return () => clearTimeout(timer);
   }, [sent]);
-
-  // Preserve the API's pinned-first order for Recent; keep pins first when sorting by reactions too.
-  const messages =
-    sort === "recent"
-      ? submissions
-      : [...submissions].sort(
-          (a, b) => Number(b.pinned) - Number(a.pinned) || b.reactionCount - a.reactionCount,
-        );
 
   return (
     <div className={styles.wall}>
@@ -166,11 +169,11 @@ export function DesktopWall({
             </h2>
           </div>
           <span className={styles.count}>
-            {submissions.length.toString().padStart(2, "0")} <span>messages</span>
+            {total.toString().padStart(2, "0")} <span>messages</span>
           </span>
         </div>
         <div className={styles.toolbar}>
-          <fieldset className={styles.sort} aria-label="Message order">
+          <fieldset disabled={busy} className={styles.sort} aria-label="Message order">
             <button
               type="button"
               aria-pressed={sort === "recent"}
@@ -186,7 +189,7 @@ export function DesktopWall({
             className={styles.refresh}
             type="button"
             onClick={() => void onRefresh()}
-            disabled={loading}
+            disabled={busy}
             aria-label="Refresh messages"
           >
             <HiArrowPath className={loading ? styles.spinning : undefined} aria-hidden="true" />
@@ -205,7 +208,7 @@ export function DesktopWall({
           </div>
         )}
         <div className={styles.messages}>
-          {messages.map((message) => (
+          {submissions.map((message) => (
             <article className={styles.message} key={message.id}>
               <header className={styles.messageHeader}>
                 <span className={styles.sender}>
@@ -233,7 +236,7 @@ export function DesktopWall({
                   className={styles.reaction}
                   aria-label={message.reacted ? "Remove heart reaction" : "Add heart reaction"}
                   aria-pressed={message.reacted}
-                  disabled={reactingId === message.id}
+                  disabled={loading || reacting.has(message.id)}
                   onClick={() => void onReact(message)}
                 >
                   {message.reacted ? (
@@ -247,14 +250,33 @@ export function DesktopWall({
                   </span>
                 </button>
                 <time dateTime={message.publishedAt ?? message.createdAt}>
-                  {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
-                    new Date(message.publishedAt ?? message.createdAt),
-                  )}
+                  {dateFormat.format(new Date(message.publishedAt ?? message.createdAt))}
                 </time>
               </footer>
             </article>
           ))}
         </div>
+        {(total > 25 || page > 1) && (
+          <nav className={styles.toolbar} aria-label="Wall pages">
+            <button
+              className={styles.refresh}
+              type="button"
+              disabled={busy || page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </button>
+            <span>Page {page}</span>
+            <button
+              className={styles.refresh}
+              type="button"
+              disabled={busy || page * 25 >= total}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
       </section>
     </div>
   );

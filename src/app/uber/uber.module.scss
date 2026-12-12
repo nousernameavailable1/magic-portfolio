@@ -1,18 +1,18 @@
 .page {
-  max-width: 76rem;
+  max-width: var(--content-width);
   width: 100%;
   padding-block: clamp(2rem, 6vw, 5rem);
 }
 
 .receipt {
   --ink: var(--neutral-on-background-strong);
-  --muted: var(--wall-muted);
+  --muted: var(--neutral-on-background-weak);
   width: min(100%, 28rem);
   justify-self: center;
   padding: clamp(1.5rem, 6vw, 2.5rem);
   color: var(--ink);
   background: var(--wall-panel);
-  border: 1px solid var(--wall-line);
+  border: 1px solid var(--neutral-alpha-medium);
   border-radius: 1rem;
 
   h1 {
@@ -40,10 +40,10 @@
 
 .avatar { border-radius: 50%; object-fit: cover; }
 .summary {
-  border-bottom: 1px solid var(--wall-line);
+  border-bottom: 1px solid var(--neutral-alpha-medium);
   padding-bottom: 1.5rem;
   margin-bottom: 2rem;
-  color: var(--wall-muted);
+  color: var(--neutral-on-background-weak);
 
   h2 { margin: 0 0 0.6rem; font-size: 1rem; font-weight: 500; }
   p { margin: 0; }
@@ -54,12 +54,12 @@
   font-weight: 550;
   line-height: 1.1;
   color: var(--neutral-on-background-strong);
-  span { color: var(--wall-accent); font-size: 0.65em; vertical-align: 0.08em; }
-  small { color: var(--wall-muted); font-size: 0.45em; font-weight: 400; }
+  span { color: var(--public-accent); font-size: 0.65em; vertical-align: 0.08em; }
+  small { color: var(--neutral-on-background-weak); font-size: 0.45em; font-weight: 400; }
 }
 
 .stub {
-  border-top: 1px dashed var(--wall-line);
+  border-top: 1px dashed var(--neutral-alpha-medium);
   margin-top: 1.5rem;
   padding-top: 1.25rem;
 }
@@ -95,13 +95,13 @@
 
   label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
   label span { -webkit-text-stroke: 1.25px currentColor; -webkit-text-fill-color: transparent; }
-  label:has(input:checked), label:has(~ label input:checked) { color: var(--wall-accent); }
+  label:has(input:checked), label:has(~ label input:checked) { color: var(--public-accent); }
   label:has(input:checked) span, label:has(~ label input:checked) span { -webkit-text-fill-color: currentColor; }
 
   @media (hover: hover) {
     &:hover label { color: var(--muted); }
     &:hover label span { -webkit-text-fill-color: transparent; }
-    &:hover label:hover, &:hover label:has(~ label:hover) { color: var(--wall-accent); }
+    &:hover label:hover, &:hover label:has(~ label:hover) { color: var(--public-accent); }
     &:hover label:hover span, &:hover label:has(~ label:hover) span { -webkit-text-fill-color: currentColor; }
   }
 }
@@ -117,7 +117,7 @@
   font-weight: 600;
   cursor: pointer;
 
-  &:hover { background: var(--wall-accent); }
+  &:hover { background: var(--public-accent); }
   &:disabled { opacity: 0.65; cursor: wait; }
 }
 
@@ -132,9 +132,9 @@
 
   a {
     padding: 0.55rem 0.75rem;
-    border: 1px solid var(--wall-line);
+    border: 1px solid var(--neutral-alpha-medium);
     border-radius: 0.4rem;
-    color: var(--wall-accent);
+    color: var(--public-accent);
     font-size: 0.85rem;
     text-decoration: none;
 
@@ -153,7 +153,7 @@
 .field input, .field textarea {
   width: 100%;
   padding: 0.7rem;
-  border: 1px solid var(--wall-line);
+  border: 1px solid var(--neutral-alpha-medium);
   border-radius: 0.4rem;
   background: var(--page-background);
   color: var(--ink);

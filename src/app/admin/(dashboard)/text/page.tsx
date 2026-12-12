@@ -1,10 +1,12 @@
 import { TextManager } from "@/components/admin/TextManager";
+import { requireAdminSession } from "@/lib/require-admin";
 import { getSiteTextState, siteTextDefinitions } from "@/lib/site-text";
 import { Column } from "@once-ui-system/core";
 
 export const metadata = { title: "Site content" };
 
 export default async function AdminTextPage() {
+  await requireAdminSession();
   const text = await getSiteTextState();
   const initialFields = siteTextDefinitions.map((definition) => ({
     ...definition,
