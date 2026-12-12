@@ -1,83 +1,34 @@
 ---
-title: "Styling your portfolio"
-summary: "Magic Portfolio's styling is based on Once UI's customization through data-attributes."
+title: "Style the portfolio with Once UI and SCSS"
+summary: "Choose a theme, adjust the background and decide where a layout change belongs."
 image: "/images/gallery/horizontal-3.jpg"
 publishedAt: "2025-04-21"
 tag: "Magic Portfolio"
 ---
 
-## Global style
+## Start with the theme
 
-Magic Portfolio's styling is based on Once UI's customization through data-attributes. You can generate a custom color palette for brand, accent and neutral colors on [Once UI](https://once-ui.com/customize) where you'll find instructions on how to apply it.
+The site uses Once UI tokens alongside shared CSS and feature-specific SCSS modules. In `src/resources/once-ui.config.ts`, the theme can follow the system preference or use light or dark mode.
 
-<CodeBlock
-    marginBottom="16"
-    codes={[
-  {
-    code:
-`theme:       'dark',         // dark | light
-neutral:     'gray',         // sand | gray | slate
-brand:       'blue',         // blue | indigo | violet | magenta | pink | red | orange | yellow | moss | green | emerald | aqua | cyan
-accent:      'indigo',       // blue | indigo | violet | magenta | pink | red | orange | yellow | moss | green | emerald | aqua | cyan
-solid:       'contrast',     // color | contrast
-solidStyle:  'flat',         // flat | plastic
-border:      'playful',      // rounded | playful | conservative
-surface:     'translucent',  // filled | translucent
-transition:  'all',          // all | micro | macro
-scaling:     '100',          // 90 | 95 | 100 | 105 | 110`, 
-    language: "tsx",
-    label: "src/resources/once-ui.config.ts"
-  }
-]} />
+This example shows a few settings from the current palette. Keep the remaining properties in the existing `style` object when trying a different color.
 
-## Background effect
+```tsx
+const palette = {
+  theme: "system",
+  neutral: "gray",
+  brand: "cyan",
+  accent: "red",
+};
+```
 
-There's a pre-configured background in `layout.tsx` that you can modify in the config file. Set graphic elements such as gradient, dots, lines, and grid and configure their appearance.
+Pair background tokens with their corresponding text tokens. Check text, borders and focus indicators in both light and dark mode.
 
-<CodeBlock
-    codeHeight={24}
-    marginBottom="16"
-    codes={[
-  {
-    code:
-`const effects = {
-    mask: {
-      cursor: false,
-      x: 50,
-      y: 0,
-      radius: 100
-    },
-    gradient: {
-      display: true,
-      x: 50,
-      y: -25,
-      width: 100,
-      height: 100,
-      tilt: 0,
-      colorStart: 'accent-background-strong',
-      colorEnd: 'static-transparent',
-      opacity: 50
-    },
-    dots: {
-      display: true,
-      size: 2,
-      color: 'brand-on-background-weak',
-      opacity: 20
-    },
-    lines: {
-      display: false,
-      color: 'neutral-alpha-weak',
-      opacity: 100
-    },
-    grid: {
-      display: false,
-      color: 'neutral-alpha-weak',
-      opacity: 100,
-      width: 'var(--static-space-32)',
-      height: 'var(--static-space-32)'
-    }
-}`, 
-    language: "tsx",
-    label: "src/resources/once-ui.config.ts"
-  }
-]} />
+## Adjust the background
+
+The root layout reads `effects` from the same file. The current background uses dots. Change their size, opacity or color there. The mask, gradient, grid and lines have separate controls, so you can try one effect at a time.
+
+## Keep the change in the right place
+
+Use Once UI spacing and layout props for simple changes. Shared focus and token overrides live in `src/resources/custom.css`. For a local change, such as how the header rearranges links on a narrow screen, edit the feature's SCSS module.
+
+Try the page at a narrow width, move through it with the keyboard and check long labels. The [component examples](/blog/components) show the Once UI elements available to article authors.

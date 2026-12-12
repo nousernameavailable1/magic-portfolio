@@ -27,20 +27,20 @@ Magic Portfolio is the Next.js application behind this website. It uses the Once
 
 ## What the website brings together
 
-- **MDX content workflow**: Project and blog entries live beside the application code. Adding a case study means creating a structured content file, rather than making a database migration or building a separate editor.
-- **Configurable public routes**: The route map controls whether pages are listed or protected. A server-side proxy checks access before protected content is rendered.
-- **Private administration**: The admin area handles wall moderation, editable website text, route settings, fakemail aliases, VPN details, and website status.
-- **Interactive details**: The anonymous Wall, simulated terminal, visitor tracking, and optional surprise redirects add controlled interaction without exposing real shell access.
+- **MDX content workflow**. Blog posts and project case studies live alongside the application. Each registered article has its own listing and lock settings.
+- **Configurable public routes**. The route map controls whether pages are listed or protected. A server-side proxy checks access before protected content is rendered.
+- **Private administration**. The workspace manages Wall and Uber moderation, notes, structured About entries, messages, invoices, route permissions, email aliases and host status. VPN management is planned.
+- **Interactive details**. The anonymous Wall, simulated terminal, visitor tracking, and optional surprise redirects add controlled interaction without exposing real shell access.
 
 ## Architecture
 
 <MagicPortfolioArchitecture />
 
-The application separates browser-facing interface code from server-authorized operations. App routes compose public and private screens, reusable components provide the interface, and server helpers centralize authentication, database access, analytics, and route policy. Browser actions reach stored data only through API handlers that validate the relevant access and request data before writing.
+The Wall and Uber forms take two paths to PostgreSQL. A Wall submission goes through an API handler. An Uber review goes through a Server Action that checks page access and validates the rating. When invoice generation is enabled, a named review and its invoice are saved in one transaction. The visitor can receive a receipt link while the review still awaits moderation.
 
 ## Deployment and hosting
 
-The application source is compiled into a Docker image so the runtime is packaged consistently with its dependencies and configuration. That image runs on an Oracle Cloud Infrastructure virtual machine, where it serves the Next.js application. Cloudflare manages the website domain and DNS records, directing the public hostname to the OCI-hosted service. This keeps the application runtime, cloud host, and public domain configuration as separate, clearly defined responsibilities.
+GitHub Actions validates the application and publishes website and host bridge images. An operator deploys the chosen release on an Oracle Cloud Infrastructure virtual machine. The website waits for database migrations, then reports readiness after reading the current route policy. Cloudflare manages the domain and DNS.
 
 ## Technology choices
 
@@ -50,7 +50,7 @@ The application source is compiled into a Docker image so the runtime is package
 - **Docker** packages the application into a repeatable image for deployment.
 - **Oracle Cloud Infrastructure** provides the virtual machine that hosts the running container.
 - **Cloudflare** manages the domain and DNS configuration for the public website.
-- **PostgreSQL** stores wall submissions, visitor data, route preferences, and editable website content.
+- **PostgreSQL** stores moderation records, invoices, visitor data, session records, route preferences and editable content.
 - **GitHub API** contributes deployment context to the admin dashboard without exposing a token to visitors.
 
 ## Outcome

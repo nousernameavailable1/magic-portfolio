@@ -3,70 +3,59 @@
 This repository contains the source for [talal.kadli.org](https://talal.kadli.org), a personal
 portfolio built with Next.js, React, TypeScript, PostgreSQL, and Once UI.
 
-## Features
+## Start here
 
-- Portfolio, projects, blog, gallery, notes, statistics, wall, and utility pages
-- MDX-backed blog posts and project case studies
-- Password-protected public routes with per-route access and map visibility controls
-- Private admin area for notes, wall moderation, site text, route settings, and fakemail aliases
-- PostgreSQL-backed content, visitor statistics, reactions, and configuration
-- Dynamic metadata, RSS, sitemap, robots, and Open Graph image generation
-- Docker and Caddy configuration for self-hosting
+Use Node.js 22 and a dedicated PostgreSQL 16 database. Follow [local development](docs/database.md#local-development) from a fresh clone. It covers dependency installation, separate setup and app credentials, migrations and startup. Managed pages require a working database.
 
-## Local development
+| I want to… | Guide |
+|---|---|
+| Trace a request, submission or invoice | [Architecture and feature map](docs/architecture.md) |
+| Edit the site, publish MDX or add photos | [Content and publishing](docs/content.md) |
+| Add a page or change who can see it | [Route and publishing checklist](docs/content.md#publishing-checklist) |
+| Change the schema | [Writing a migration](docs/database.md#writing-a-migration) |
+| Review access, credentials and log retention | [Security maintenance](docs/security.md) |
+| Install, upgrade or roll back | [Deployment layouts](docs/database.md#deployment-layouts) and [release procedure](docs/database.md#release-procedure) |
+| Set up optional services | [Fakemail](docs/fakemail.md), [separate host bridge](deploy/host-agent/README.md) or [unified Compose](docs/host-unified.md) |
+| Check historical findings and fixes | [Audit and release archive](docs/audits/README.md) |
+| Work with a coding agent | [Repository instructions](AGENTS.md) and [UI conventions](.agents) |
 
-Use Node.js 22 and PostgreSQL 16. Run `npm ci`, then follow the
-[database and configuration guide](docs/database.md) before `npm run dev`.
-Public route permissions require an initialized database. Use a dedicated
-development database and keep real credentials out of Git.
+## What the site does
 
-## Content and configuration
-
-- Site content: `src/resources/content.tsx`
-- Theme and sharing settings in `src/resources/once-ui.config.ts`
-- Blog posts: `src/app/blog/posts/*.mdx`
-- Project case studies: `src/app/projects/projects/*.mdx`
-- Public route defaults in `src/lib/route-registry.ts` and effective permissions in `src/lib/public-routes.ts`
-
-Open `/admin` to manage the site. Repository MDX is trusted executable content. Keep visitor submissions and editable database text out of the MDX compiler.
+- Serves a portfolio, project case studies, blog, gallery, notes, statistics and an anonymous Wall. Routes have separate listing and password settings.
+- Generates metadata, Open Graph images, RSS and a sitemap. The blog and projects use versioned MDX. **Repository MDX is trusted executable content.** Keep visitor submissions and database text out of the MDX compiler.
+- Provides private tools at `/admin` for site text, structured About entries, notes, random messages, permissions and Wall and Uber moderation.
+- Manages invoice drafts, numbering, publication and PDFs. Named Uber reviews can generate invoices with individual receipt links.
+- Stores application data and visitor statistics in PostgreSQL. Optional integrations manage Cloudflare email aliases, container logs and operator-triggered deployments.
 
 ## Quality checks
 
-```sh
-npm run lint
-npm run typecheck
-npm test
-python -B -m unittest discover -s deploy/host-agent -p "test_*.py"
-npm run build
-```
+The repository recommends the Biome editor extension. Start with the relevant checks from the project root.
 
-Development startup and the production build generate the code metrics consumed by the Statistics page.
+| Command | Scope and effects |
+|---|---|
+| `npm run lint` | Checks `src` and selected root configuration with Biome. |
+| `npm test` | Runs the Node test files in `scripts/`. |
+| `python -B -m unittest discover -s deploy/host-agent -p "test_*.py"` | Runs Python bridge unit tests without a Docker daemon. Use `python3` where appropriate. |
+| `npm run typecheck` | Runs Next type generation before TypeScript with no JS output. |
+| `npm run dev` or `npm run build` | Generates `public/site-code-metrics.json` for Statistics and the case study, then starts development or produces a production build. |
+| `npm run lint:staged`, `npm run format`, `npm run biome-write` | Can rewrite tracked files. Inspect the resulting diff. |
+| `npm run optimize:gallery` | Can replace matching AVIF files. Read the [gallery workflow](docs/content.md#gallery) first. |
+
+[PR validation](.github/workflows/validate.yml) runs dependency, type, lint and unit checks. It also provisions disposable PostgreSQL, checks migrations and permissions, builds and starts the standalone app and checks readiness. The [separate](deploy/host-agent/README.md#verification) and [unified](docs/host-unified.md#verification) Docker smoke tests are opt-in.
 
 ## Self-hosted deployment
 
+Pushes to `main` run validation before the [image workflow](.github/workflows/docker-image.yml) publishes to GHCR. The VM updates separately.
+
 The image workflow publishes both the website and host bridge for `linux/amd64` and
-`linux/arm64`. The same image tags work on x86 hosts and ARM hosts such as OCI A1;
+`linux/arm64`. The same tags work on AMD64 and ARM64 hosts such as OCI A1.
 Docker selects the matching architecture when pulling. Website and bridge builds run
 in parallel on native `ubuntu-24.04` (AMD64) and `ubuntu-24.04-arm` (ARM64) runners,
 without QEMU. Separate caches are kept per image and architecture. After all builds
 succeed, publish jobs combine their digests, verify both platforms, and update the
 commit-SHA and `latest` tags.
 
-Use the [database and configuration guide](docs/database.md) for a fresh installation
-or an upgrade. Back up the existing database, provision the two application roles
-and run migrations before serving traffic with the new image. See the
-[Fakemail setup guide](docs/fakemail.md) for optional Cloudflare Email Routing.
-
-For read-only container logs and a fixed **Pull latest & deploy** button in the admin
-sidebar, follow the [Docker host bridge setup](deploy/host-agent/README.md). The bridge
-runs in a separate Compose project and accepts authenticated requests over a private
-Docker network. GitHub Actions publishes its prebuilt image to GHCR, so the VM only
-needs the bridge Compose file and environment settings. No systemd service or Docker
-socket mount in the site is required.
-
-For an existing `portfolio-site` deployment, the [unified Compose migration](docs/host-unified.md)
-combines the site and bridge in one file while preserving existing volumes. The
-bridge uses a profile so it remains running during updates it performs.
+Start with the [deployment guide](docs/database.md#deployment-layouts). Choose the standard site for a deployment without the bridge. The **Pull latest & deploy** button operates on the image tags configured on the host. A pinned release stays pinned until the Compose file changes.
 
 ## Credits and license
 

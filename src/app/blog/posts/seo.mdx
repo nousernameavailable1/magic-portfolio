@@ -1,46 +1,36 @@
 ---
-title: "SEO settings for Magic Portfolio"
-summary: "Manage your Magic Portfolio's SEO settings."
+title: "How the site builds link previews"
+summary: "Choose a social image and check which pages appear in RSS and the sitemap."
 publishedAt: "2025-04-14"
 tag: "Magic Portfolio"
 ---
 
-## Meta tags
+## Page metadata
 
-Magic Portfolio automatically generates meta- and open graph tags for your pages based on the `content.tsx` file.
+The blog index takes its title and description from `src/resources/content.tsx`. Its origin comes from `baseURL` in `src/resources/once-ui.config.ts`. The introduction that readers see on the page is editable separately in **Admin → Site content**.
 
-## Schema
+The blog page builds the metadata like this.
 
-Magic Portfolio automatically generates schema tags for your pages based on the `content.tsx` file.
+```tsx
+export async function generateMetadata() {
+  return Meta.generate({
+    title: blog.title,
+    description: blog.description,
+    baseURL: baseURL,
+    image: `/api/og/generate?title=${encodeURIComponent(blog.title)}`,
+    path: blog.path,
+  });
+}
+```
 
-## Open Graph image
+The image path is relative to the configured origin. The generator uses the title, local font and profile image. The page also renders structured data through the Once UI `Schema` component.
 
-Social sharing images (open-graph and twitter) are automatically generated with `next/og`.
+## Use a static image
 
-<Feedback
-    icon
-    marginBottom="16"
-    description={<>
-        Make sure you have updated the <InlineCode>content.tsx</InlineCode> file with your own information and the <InlineCode>baseURL</InlineCode> variable in the <InlineCode>once-ui.config.ts</InlineCode> file.
-    </>}
-/>
+For an article, set `image` in its frontmatter to a site path such as `/images/gallery/horizontal-2.jpg`. If omitted, the detail page can generate a preview from the article title. A project's `images` list controls its media separately.
 
-<CodeBlock
-    marginBottom="16"
-    highlight="4"
-    codes={[
-      {
-        code:
-`export async function generateMetadata() {
-  const title = home.title;
-  const description = home.description;
-  const ogImage = \`https://\/api/og/generate?title=\${encodeURIComponent(title)}\`;
-   ...
-};`,
-        language: "tsx",
-        label: "src/app/{page}/page.tsx"
-      }
-    ]}
-/>
+## Check discovery
 
-The above declaration generates the social image with the title of the page. You can use a static image by replacing the `ogImage` value with a path to an image in the `public` directory.
+The [sitemap](/sitemap.xml) includes registered routes that are enabled, listed, unlocked and eligible for indexing. A visitor who unlocks a page can read it without changing the sitemap. The [RSS feed](/api/rss) uses the blog's access rules and filters posts for each visitor.
+
+Check an anonymous preview as well as one in your own browser. The [publishing checklist](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#publishing-checklist) covers the page, listings, RSS and indexing together.

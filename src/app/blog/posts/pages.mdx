@@ -1,56 +1,29 @@
 ---
-title: "Enable or disable pages for your portfolio"
-summary: "Magic Portfolio's RouteGuard component takes care of conditionally rendering pages based on your settings."
+title: "How page visibility works"
+summary: "Control whether a page exists, appears in navigation, requires a password or enters the sitemap."
 image: "/images/gallery/horizontal-2.jpg"
 publishedAt: "2025-04-22"
 tag: "Magic Portfolio"
 ---
 
-## Enable or disable pages
+Suppose you want to share a gallery by direct link. Hiding it in the directory is one step. The header can still link to it, and anyone with the URL can still open it unless you lock it.
 
-Magic Portfolio's `RouteGuard` component takes care of conditionally rendering pages based on the `routes` object in the `src/resources/once-ui.config.ts` file.
+## Five separate controls
 
-<CodeBlock
-    marginBottom="16"
-    highlight="6"
-    codes={[
-  {
-    code:
-`const routes = {
-    '/':        true,
-    '/about':   true,
-    '/projects': true,
-    '/blog':    true,
-    '/gallery': false,
-};`,
-    language: "tsx",
-    label: "src/resources/once-ui.config.ts"
-  }
-]} />
+- **Enabled** determines whether a managed page can open. A disabled route returns 404.
+- **Navigation** tells the header where to put an enabled page. A page can exist without a header link.
+- **Listed** determines whether the page appears in the public directory. It also affects blog and project listings.
+- **Locked** requires a valid site password session. A locked section protects its children.
+- **Indexable** determines eligibility for the sitemap. A hidden or locked page is excluded even if a signed-in visitor can read it.
 
-The code above will ensure that the `/gallery` page is not accessible and is not displayed in the navigation.
+## Change an existing page
 
-## Add new pages
+Open **Admin → Site map → Public pages**. Use **In map / Hidden** for listing and **Public / Locked** for access. When a parent controls a setting, change the parent first. Recheck each child before sharing the link.
 
-When creating a new page, it needs to be added to the `routes` object in the `src/resources/once-ui.config.ts` file.
+## Add a page
 
-<CodeBlock
-    marginBottom="16"
-    highlight="6"
-    codes={[
-  {
-    code:
-`const routes = {
-    '/':        true,
-    '/about':   true,
-    '/projects': true,
-    '/blog':    true,
-    '/gallery': false,
-    '/music': true,
-};`,
-    language: "tsx",
-    label: "src/resources/once-ui.config.ts"
-  }
-]} />
+For a new top-level page, create its App Router page, define its path and defaults in `src/lib/route-registry.ts` and add the path to the matcher in `src/proxy.ts`. Choose a navigation group only if it belongs in the header. The Once UI configuration imports a route map from the registry.
 
-The code above will ensure that the `/music` page is accessible. Users will be able to navigate to it after adding it to the navigation menu in the `components/Header.tsx` file.
+The server checks access before rendering. The client-side `RouteGuard` checks whether the page is enabled. For an article inside an existing section, a child entry gives the article its own controls.
+
+Use the [publishing checklist](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#publishing-checklist) to compare the direct URL, directory, header and search metadata while signed out.

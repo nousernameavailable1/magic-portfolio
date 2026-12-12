@@ -1,78 +1,39 @@
 ---
-title: "Create, edit and delete projects"
-summary: "Create, edit and delete projects in the projects section of your Magic Portfolio."
+title: "Publish a project case study"
+summary: "Choose a project URL, add cover images and credits, and check which summary readers will see."
 publishedAt: "2025-04-19"
 tag: "Magic Portfolio"
 ---
 
-## Manage projects
+## Create the case study
 
-You can create, edit and delete projects by adding, modifying or removing `*.mdx` files in the `src/app/projects/projects` directory.
+Save the file directly in `src/app/projects/projects/`. A file called `photo-journal.mdx` gets the URL `/projects/photo-journal`. Give it frontmatter and a body.
 
-## Frontmatter
-
-The frontmatter is used to set the project's metadata: title, description, image, and tags. It's used in the project's page and in meta- and open graph tags.
-
-<CodeBlock
-    marginBottom="16"
-    codes={[
-      {
-        code:
-`---
-title: "Developing a design system for indie creators"
-publishedAt: "2025-03-17"
-summary: "Once UI is a design system that empowers indie creators, small teams, and startups to build web applications."
+```mdx
+---
+title: "Photo journal"
+publishedAt: "2026-12-12"
+summary: "A photo journal built around a small collection of local images."
 images:
-  - "/images/projects/project-01/cover-02.jpg"
-  - "/images/projects/project-01/image-03.jpg"
-team:
-  - name: "Lorant One"
-    role: "Software Engineer"
-    avatar: "/images/profilepic.png"
-    linkedIn: "https://www.linkedin.com/company/once-ui/"
-link: "https://once-ui.com/"
----`,
-        language: "tsx",
-        label: "src/app/projects/projects/project-1.mdx"
-      }
-    ]}
-/>
+  - "/images/gallery/horizontal-2.jpg"
+  - "/images/gallery/horizontal-3.jpg"
+---
 
-## MDX syntax
+## Choosing a cover
 
-You can use MDX to write the content of your projects. It helps you write rich and dynamic content with minimal code. Some MDX elements will be automatically transformed to Once UI components to integrate better in the design and add additional functionality.
+The first photograph sets the tone for the collection.
+```
 
-## Custom components
+The first item in `images` is the regular detail cover. Use the separate `image` field for a static social preview. Add `link` for an external project destination. Each optional `team` entry can include `name`, `role`, `avatar` and `linkedIn`. The [VPN case study source](https://github.com/nousernameavailable1/magic-portfolio/blob/main/src/app/projects/projects/self-hosted-vpn.mdx) shows the format.
 
-You can use custom components in MDX files, but you need to import them first in the `src/components/mdx.tsx` file.
+For JSX inside the article, use the same [component guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#components) as the blog.
 
-<CodeBlock
-    marginBottom="16"
-    highlight="11-12"
-    codes={[
-      {
-        code:
-`const components = {
-    p: createParagraph as any,
-    h1: createHeading(1) as any,
-    h2: createHeading(2) as any,
-    h3: createHeading(3) as any,
-    h4: createHeading(4) as any,
-    h5: createHeading(5) as any,
-    h6: createHeading(6) as any,
-    img: createImage as any,
-    a: CustomLink as any,
-    Table,
-    CodeBlock,
-};`,
-        language: "tsx",
-        label: "src/components/mdx.tsx"
-      }
-    ]}
-/>
+## Check what appears on the site
 
-As you can see, the `Table` and `CodeBlock` components are already imported and available for use. You can add more by simply importing them to this file and passing them to the `components` object.
+Register the project as a child of `/projects` in `src/lib/route-registry.ts` for individual permissions. Review the section and project in **Admin → Site map → Public pages**. Check the project card, direct link, related cards and home feature if selected.
 
-## Hot reload
+Two projects have editable summaries. For `magic-portfolio` and `self-hosted-vpn`, check **Admin → Site content** as well as the MDX. The Magic Portfolio page also has a custom presentation when code metrics are available. Its MDX body is the fallback.
 
-Hot reload of MDX files is currently not supported, but we're working on it.
+## Keep existing links working
+
+Updating the title leaves the URL intact. Before renaming or retiring a project, check the [publishing checklist](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#publishing-checklist) for saved paths, redirects, featured links, related cards and tests.

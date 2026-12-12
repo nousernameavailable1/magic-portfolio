@@ -1,71 +1,40 @@
 ---
-title: "Create, edit and delete blog posts"
-summary: "Create, edit and delete posts in the blog section of your Magic Portfolio."
+title: "Publish a blog post"
+summary: "Write an MDX post, give it its own access settings and check the blog and RSS feed."
 publishedAt: "2025-03-17"
 tag: "Magic Portfolio"
 ---
 
-## Manage posts
+## Choose the URL first
 
-You can create, edit and delete posts by adding, modifying or removing `*.mdx` files in the `src/app/blog/posts` directory.
+A file named `src/app/blog/posts/gallery-notes.mdx` becomes `/blog/gallery-notes`. Pick a short, stable filename. The title can change later without breaking links.
 
-## Frontmatter
+Start the file with frontmatter, then leave a blank line and write the body.
 
-The frontmatter is used to set the post's metadata: title, description, image, and tags. It's used in the post's page and in meta- and open graph tags.
-
-<CodeBlock
-    marginBottom="16"
-    codes={[
-      {
-        code:
-`---
-title: "Arriving to a new milestone in my career"
-publishedAt: "2024-04-08"
+```mdx
+---
+title: "A smaller photo gallery"
+publishedAt: "2026-12-12"
+summary: "How I prepared web copies of my photographs."
+tag: "Photography"
 image: "/images/gallery/horizontal-2.jpg"
-summary: "Every career is a journey, filled with challenges, growth, and those significant moments that mark a shift in our path."
-tag: "Journal"
----`,
-        language: "tsx",
-        label: "src/app/blog/posts/post-1.mdx"
-      }
-    ]}
-/>
+---
 
-## MDX syntax
+## What changed
 
-You can use MDX to write the content of your posts. It helps you write rich and dynamic content with minimal code. Some MDX elements will be automatically transformed to Once UI components to integrate better in the design and add additional functionality.
+The gallery now serves a web copy of each photograph.
+```
 
-## Custom components
+Posts sort by `publishedAt`, newest first. A future date does not keep a draft private. The RSS feed uses `summary` as its description and the optional `tag` as its category. The optional `image` can also supply the social preview.
 
-You can use custom components in MDX files, but you need to import them first in the `src/components/mdx.tsx` file.
+## Give the post its own controls
 
-<CodeBlock
-    marginBottom="16"
-    highlight="11-12"
-    codes={[
-      {
-        code:
-`const components = {
-    p: createParagraph as any,
-    h1: createHeading(1) as any,
-    h2: createHeading(2) as any,
-    h3: createHeading(3) as any,
-    h4: createHeading(4) as any,
-    h5: createHeading(5) as any,
-    h6: createHeading(6) as any,
-    img: createImage as any,
-    a: CustomLink as any,
-    Table,
-    CodeBlock,
-};`,
-        language: "tsx",
-        label: "src/components/mdx.tsx"
-      }
-    ]}
-/>
+Register `/blog/gallery-notes` under `/blog` in `src/lib/route-registry.ts`. Without a child entry, the post can inherit the section's settings without appearing as a separate item in the admin map.
 
-As you can see, the `Table` and `CodeBlock` components are already imported and available for use. You can add more by simply importing them to this file and passing them to the `components` object.
+Check the section and child under **Admin → Site map → Public pages**. Then open the post directly and check the blog, related posts and `/api/rss` while signed out. A locked blog requires the site password for RSS. A hidden post is omitted from the feed.
 
-## Hot reload
+## Edit or retire a post
 
-Hot reload of MDX files is currently not supported, but we're working on it.
+Edit the same file to keep its URL. For JSX, follow the [shared component guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#components). Only trusted repository content belongs in MDX.
+
+Before renaming or deleting a file, check links, redirects, saved permissions and test fixtures in the [publishing checklist](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#publishing-checklist). Production picks up repository changes with the next release.

@@ -1,47 +1,30 @@
 ---
-title: "Quick start with Magic Portfolio"
-subtitle: "A comprehensive guide to setting up your professional portfolio in minutes"
-summary: "Magic Portfolio is a comprehensive, MDX-based, SEO-friendly, responsive portfolio template built with Once UI and Next.js."
+title: "Run this portfolio locally"
+summary: "Set up the Next.js site with its own PostgreSQL database and check that the first page can load."
 image: "/images/gallery/horizontal-1.jpg"
 publishedAt: "2025-04-23"
 tag: "Magic Portfolio"
 ---
 
-## About
+This site began with Once UI’s Magic Portfolio. It now reads page permissions from PostgreSQL, even for the home page. If you start the server without a database, you can get a 503 before you see the portfolio.
 
-Magic Portfolio is a comprehensive, MDX-based, SEO-friendly, responsive portfolio template built with Once UI and Next.js.
+## Get the project
 
-## License
+Use Node.js 22 and a dedicated PostgreSQL 16 database. Clone this site's repository.
 
-Magic Portfolio is licensed under the [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). You can only use it for personal purposes, and you must attribute the original work. The attribution is added in the footer by default, but you can place it in any other, visible part of your site.
+```sh
+git clone https://github.com/nousernameavailable1/magic-portfolio.git
+cd magic-portfolio
+```
 
-Subscribe to the [Once UI Pro plan](https://once-ui.com/pricing) to extend the license to [Dopler CC](https://once-ui.com/products/magic-portfolio).
+Open the [repository README](https://github.com/nousernameavailable1/magic-portfolio#start-here) and follow the [local setup guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/database.md#local-development) in order. It covers installing dependencies, provisioning the database roles and running migrations. The guide includes an optional database container if you prefer that to a local PostgreSQL installation.
 
-## Quick start
+## Check the first run
 
-Clone the git repository:
+Keep setup credentials in `.env.setup.local` and give the website only the app credentials and login settings in `.env.local`. After setup, run `npm run dev`. On the local server, a successful `/api/ready` request returns HTTP 204 with an empty body.
 
-<CodeBlock compact marginBottom="16" codes={[
-  {
-    code: "git clone https://github.com/once-ui-system/magic-portfolio.git",
-    language: "bash"
-  }
-]} />
+Open the home page and try a locked page in a private window. A password prompt is expected there. If both pages return 503, check the database setup first.
 
-Install the necessary dependencies:
+## Make a first edit
 
-<CodeBlock compact marginBottom="16" codes={[
-  {
-    code: "npm install",
-    language: "bash"
-  }
-]} />
-
-Start the local development server:
-
-<CodeBlock compact marginBottom="16" codes={[
-  {
-    code: "npm run dev",
-    language: "bash"
-  }
-]} />
+For a visible text change, try [editing the home headline](/blog/content). For a new article, follow [the blog workflow](/blog/blog). The repository keeps the [original credits and license](https://github.com/nousernameavailable1/magic-portfolio#credits-and-license).

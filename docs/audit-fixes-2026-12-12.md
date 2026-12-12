@@ -1,7 +1,7 @@
 # Changes from the 12 December 2026 audit
 
 This is the implementation record for the [codebase audit](audits/2026-12-12-full-codebase-audit.md).
-Issues 01, 05, 29 and 46 were excluded. The changes are in the working tree.
+[Commit ae8eaaf](https://github.com/nousernameavailable1/magic-portfolio/commit/ae8eaaf67eb8785f84f2c19ef350c46ac10cb4d6) implemented the changes below. Issues 01, 05, 29 and 46 were excluded. See the [archive index](audits/README.md) for revision-specific links.
 The [database upgrade guide](database.md) covers the required configuration,
 role provisioning and migration order before deployment.
 
@@ -49,7 +49,7 @@ role provisioning and migration order before deployment.
 | 40 | Both moderation boards support search, total counts and cursor navigation. |
 | 41 | The Wall sorts and counts the entire approved collection before paging. Independent reaction states prevent overlapping refreshes. |
 | 42 | The admin map and navigation share a definition that includes Host. |
-| 43 | Blog copy, setup filenames and page-protection instructions reflect the current controls. |
+| 43 | Corrected the project tutorial title spacing, SEO filenames and password guidance. Other inherited tutorial content remained for a separate documentation review. |
 
 ## Performance, maintenance and CI
 
@@ -71,7 +71,7 @@ role provisioning and migration order before deployment.
 | 59 | The registry supplies navigation, locking, listing, indexing and inheritance. Regression tests compare the static Proxy matcher with registered routes. |
 | 60 | Pull requests run generated-type checks, lint, tests, database checks and a standalone build without publishing images. Dependency versions, Docker digests, nested Dependabot coverage and disposable image names are explicit. |
 
-## Local verification
+## Local verification recorded on 12 December 2026
 
 - Production builds, standalone HTTP checks, generated TypeScript checks, Biome, SCSS compilation, Node tests and Python bridge tests passed.
 - Disposable in-memory PostgreSQL covered fresh setup, repeated migrations, upgrade from the original 20 migrations, role restrictions, outage behavior and reconnection. The upgraded fixture contained 240 Wall records and 55 notes.

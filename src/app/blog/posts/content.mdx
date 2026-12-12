@@ -1,117 +1,26 @@
 ---
-title: "Updating the content of Magic Portfolio"
-summary: "Personalize the portfolio template with your own content."
+title: "Where to edit the portfolio"
+summary: "Find the home headline, About entries, social links, avatar and page metadata."
 publishedAt: "2025-04-18"
 tag: "Magic Portfolio"
 ---
 
-## Avatar
+## Start with the text you can see
 
-Replace the `public/images/profilepic.png` file with your own avatar image. It is used on the `/about` page as well as on the dynamically generated `open-graph` images.
+For the large home headline and the line below it, open **Admin → Site content**. Edit the home fields and save. Between 1 AM and 6 AM in the configured time zone, the home page uses the separate after-hours fields.
 
-## Favicon
+If a source edit seems to have no effect, check the saved value. The site uses a saved override first, then the database default, then the built-in text. **Reset to default** removes the override. **Set default** makes the current text the new database default.
 
-Replace the `src/app/favicon.ico` file with your own favicon.
+## Update About
 
-## Content
+Work experience, studies and technical skills have their own collection editors in **Site content**. If someone else saved a change while you were editing, keep your draft and compare it with the latest entries before saving again.
 
-Replace the content in the `src/resources/content.tsx` file with your own content. You can use custom components in most cases, since the props are usually declared as `ReactNode` instead of `string`, but it's important that you need to import them in the file.
+The name, role, languages, location and social links live in `src/resources/content.tsx`. The About hero shows links marked `essential: true`. The footer filters LinkedIn, Instagram and Threads by name. Register new icon names in `src/resources/icons.ts`.
 
-<CodeBlock
-    marginBottom="16"
-    highlight="1-2"
-    codes={[
-  {
-    code:
-`import { InlineCode } from "@once-ui-system/core";
-import Link from "next/link";
+## Change the images and metadata
 
-const person = {
-  ...
-};`,
-    language: "tsx",
-    label: "src/resources/content.tsx"
-  }
-]} />
+- Replace `public/images/profilepic.png` to update the avatar at its existing path. The social image generator reads that file directly.
+- Replace `src/app/favicon.ico` to change the browser icon.
+- Check the page title and description in `src/resources/content.tsx` and the canonical origin in `src/resources/once-ui.config.ts`. The description in the page header can differ from the one used in a link preview.
 
-The imports above would let us use `InlineCode` and `Link` components in the content file.
-
-### Personal details
-
-Your personal details are used across the whole app to render personalized headings, labels and images. Languages are displayed on the `/about` page, and location and time in the header.
-
-<CodeBlock
-    marginBottom="16"
-    highlight="2-3,7-10"
-    codes={[
-  {
-    code:
-`const person = {
-    firstName: "Selene",
-    lastName: "Yu",
-    get name() {
-      return "...";
-    },
-    role: "Design Engineer",
-    avatar: "/images/profilepic.png",
-    location: "Asia/Jakarta", // Expecting the IANA time zone identifier, e.g., 'Europe/Vienna'
-    languages: ["English", "Bahasa"], // optional: Leave the array empty if you don't want to display languages
-};`,
-    language: "tsx",
-    label: "src/resources/content.tsx"
-  }
-]} />
-
-### Social links
-
-Social links are rendered on the `/about` page and in the footer based on the array configured in the `social` object. You can set custom icons for each, but don't forget to register them in `src/resources/icons.ts`. Read the [Once UI icon documentation](https://once-ui.com/docs/icons) for more information.
-
-<CodeBlock
-    marginBottom="16"
-    codes={[
-  {
-    code:
-`const social = [
-    {
-      name: "GitHub",
-      icon: "github",
-      link: "https://github.com/once-ui-system/nextjs-starter",
-    },
-    {
-      name: "Email",
-      icon: "email",
-      link: "mailto:lorant@once-ui.com",
-    },
-];`,
-    language: "tsx",
-    label: "src/resources/content.tsx"
-  }
-]} />
-
-### Pages
-
-Each page have it's own object that manages the personalized content, such as headings, subheadings, images and dynamic data.
-
-<CodeBlock
-    marginBottom="16"
-    codes={[
-  {
-    code:
-`const home = {
-    label: "Home",
-    title: "Selene Yu's Portfolio",
-    description: "Portfolio website showcasing my work as a Design Engineer",
-    headline: <>Design engineer and builder</>,
-    subline: (
-      <>
-        I'm Selene, a design engineer at <InlineCode>FLY</InlineCode>, where I craft intuitive
-        <br /> user experiences. After hours, I build my own projects.
-      </>
-    ),
-};`,
-    language: "tsx",
-    label: "src/resources/content.tsx"
-  }
-]} />
-
-The `label` property is used in the header navigation. The `title` property is used for the page title and the `description` property is used for the page description. They are also used in meta- and open graph tags.
+The [content guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md) maps each kind of edit to its file or admin page and explains which changes need a new build.

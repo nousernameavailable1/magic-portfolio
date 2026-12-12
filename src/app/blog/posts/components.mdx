@@ -1,11 +1,11 @@
 ---
-title: "Using custom components in markdown"
+title: "Using Once UI components in MDX"
 publishedAt: "2025-04-20"
-summary: "Every career is a journey, filled with challenges, growth, and those significant moments that mark a shift in our path."
+summary: "Try the components available in blog posts and project pages, from inline code to a linked project card."
 tag: "Magic Portfolio"
 ---
 
-Magic Portfolio will replace some default HTML elements to Once UI components to integrate better in the design and add additional functionality. Furthermore, many common Once UI components are already imported and available for use.
+This page demonstrates the Once UI elements available in this portfolio’s MDX. Start with Markdown for headings, paragraphs, lists and links. Use the named components below when you need a preview, layout or interactive element. The reference links open the upstream documentation. Check the version in [package.json](https://github.com/nousernameavailable1/magic-portfolio/blob/main/package.json) before adopting a new prop.
 
 ## Feedback
 
@@ -32,20 +32,20 @@ The feedback component is used to display critical information to visitors.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/feedback" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/feedback" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
 ## Table
 
-Tables are used to display data in a structured format.
+The example table uses sample data. See the [authoring guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#mdx-authoring) for the fields this portfolio reads from frontmatter.
 
 <Column fillWidth gap="-1" marginBottom="16" marginTop="8">
 <CodeBlock
     radius="none"
     topRadius="l"
     preview={
-    <Table 
+    <Table
       data={{
         headers: [
           { content: "Name", key: "name", sortable: true },
@@ -63,7 +63,7 @@ Tables are used to display data in a structured format.
     codes={[
       {
         code:
-`<Table 
+`<Table
     data={{
       headers: [
         { content: "Name", key: "name", sortable: true },
@@ -84,7 +84,7 @@ Tables are used to display data in a structured format.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/table" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/table" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -94,7 +94,7 @@ Use the CodeBlock component to display code snippets with code highlighting, pre
 
 ### CodeBlock
 
-The code block component works based on Once UI's CodeBlock. You can access it with the complete syntax for full customization, or by using the standard markdown syntax (triple backticks) with pre-configured props.
+Add a language to a fenced code block to get syntax highlighting. Use `CodeBlock` directly to add a preview or a custom label.
 
 <Column fillWidth gap="-1" marginBottom="16" marginTop="8">
 <CodeBlock
@@ -128,13 +128,13 @@ console.log(greeting('World'));
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/codeBlock" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/modules/codeBlock" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
 ### InlineCode
 
-The `InlineCode` is another Once UI component that you can access either through the complete syntax or the short syntax (backticks). Usually the standard markdown syntax is recommended, since it doesn't have that much configuration options.
+Use backticks for a short identifier such as `publishedAt`. The renderer maps inline code to `InlineCode`.
 
 <Column fillWidth gap="-1" marginBottom="16" marginTop="8">
 <CodeBlock
@@ -161,7 +161,7 @@ The `InlineCode` is another Once UI component that you can access either through
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/inlineCode" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/inlineCode" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -174,7 +174,7 @@ Accordions are used to toggle between hiding and showing content.
     radius="none"
     topRadius="l"
     preview={
-      <AccordionGroup 
+      <AccordionGroup
         items={[
           {
             title: "Section 1",
@@ -194,7 +194,7 @@ Accordions are used to toggle between hiding and showing content.
     codes={[
       {
         code:
-`<AccordionGroup 
+`<AccordionGroup
     items={[
       {
         title: "Section 1",
@@ -216,7 +216,7 @@ Accordions are used to toggle between hiding and showing content.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/accordion" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/accordion" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -249,7 +249,7 @@ Buttons are used to trigger actions or navigate to other pages.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/button" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/button" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -264,20 +264,20 @@ Cards are used to group related content and actions.
     preview={
     <Row fillWidth horizontal="center">
       <Card
-        href=" "
+        href="/projects/simple-portfolio-builder"
         maxWidth={20}
         radius="l-4"
         direction="column"
         padding="4"
         gap="8"
       >
-        <Media src="/images/projects/project-01/cover-01.jpg" aspectRatio="16/9" radius="l" sizes="400px" />
+        <Media src="/images/projects/project-01/cover-01.jpg" alt="Once UI project preview" aspectRatio="16/9" radius="l" sizes="400px" />
         <Column fillWidth padding="12" gap="8" horizontal="start">
           <Text variant="heading-strong-m" onBackground="neutral-strong" align="left">
-            Card Title
+            The original design system
           </Text>
           <Text variant="body-default-s" onBackground="neutral-weak" align="left">
-            This is a description of the card. It can contain multiple lines of text.
+            Watch the Once UI walkthrough that shows how the template fits together.
           </Text>
         </Column>
       </Card>
@@ -287,19 +287,19 @@ Cards are used to group related content and actions.
       {
         code:
 `<Card
-    href=" "
+    href="/projects/simple-portfolio-builder"
     maxWidth={20}
     radius="l-4"
     direction="column"
     padding="4"
   >
-    <Media src="/images/projects/project-01/cover-01.jpg" aspectRatio="16/9" radius="l" sizes="400px" />
+    <Media src="/images/projects/project-01/cover-01.jpg" alt="Once UI project preview" aspectRatio="16/9" radius="l" sizes="400px" />
     <Column fillWidth padding="12" gap="8" horizontal="start">
       <Text variant="heading-strong-m" onBackground="neutral-strong" align="left">
-        Card Title
+        The original design system
       </Text>
       <Text variant="body-default-s" onBackground="neutral-weak" align="left">
-        This is a description of the card. It can contain multiple lines of text.
+        Watch the Once UI walkthrough that shows how the template fits together.
       </Text>
     </Column>
 </Card>`,
@@ -309,13 +309,13 @@ Cards are used to group related content and actions.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/card" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/card" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
 ## Icon
 
-Icons are used to visually represent actions, objects, or concepts. For instructions on importing new icons, head over to [the Once UI documentation](https://once-ui.com/docs/icons).
+Icons are used to visually represent actions, objects, or concepts. For instructions on importing new icons, head over to [the Once UI documentation](https://docs.once-ui.com/basics/icons).
 
 <Column fillWidth gap="-1" marginBottom="16" marginTop="8">
 <CodeBlock
@@ -347,7 +347,7 @@ Icons are used to visually represent actions, objects, or concepts. For instruct
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/icon" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/icon" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -418,7 +418,7 @@ The Flex component is accessible as `Column` and `Row` and can handle a wide ran
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/flex" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/flex" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -491,7 +491,7 @@ Use the grid to construct responsive grid layouts. It can be styled similarly to
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/grid" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/grid" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -521,7 +521,7 @@ Media provides an optimized way to display images. Access it with the `Media` co
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/Media" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/media" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
@@ -548,13 +548,13 @@ You can also use it to embed YouTube videos.
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/Media" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/media" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
 ## Link
 
-SmartLink provides an enhanced way to link to internal and external resources. You can access it with the `SmartLink` component for full customization or with the standard markdown syntax.
+Markdown links to site paths use `SmartLink`. For a link with an icon, use the component directly.
 
 <Column fillWidth gap="-1" marginBottom="16" marginTop="8">
 <CodeBlock
@@ -562,43 +562,25 @@ SmartLink provides an enhanced way to link to internal and external resources. Y
     topRadius="l"
     preview={
       <Row  fillWidth horizontal="center">
-        <SmartLink href=" " suffixIcon="chevronRight">Link with icon</SmartLink>
+        <SmartLink href="/projects/simple-portfolio-builder" suffixIcon="chevronRight">View the walkthrough</SmartLink>
       </Row>
     }
     codes={[
       {
         code:
-`<SmartLink href=" " suffixIcon="chevronRight">Link with icon</SmartLink>`,
+`<SmartLink href="/projects/simple-portfolio-builder" suffixIcon="chevronRight">View the walkthrough</SmartLink>`,
         language: "tsx",
         label: "SmartLink"
       }
     ]}
 />
 <Row fillWidth bottomRadius="l" padding="4" border="neutral-medium" background="surface">
-    <Button href="https://once-ui.com/docs/smart-link" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
+    <Button href="https://docs.once-ui.com/components/smartLink" weight="default" label="View on Once UI" size="s" variant="tertiary" suffixIcon="chevronRight"/>
 </Row>
 </Column>
 
 ## Custom components
 
-Since Magic Portfolio is based on Once UI, you can use all the components provided by Once UI in the `.mdx` files, but you need to import them first in the `src/product/mdx.tsx` file and pass it to the `components` object.
+The blog and projects share the component map in [src/components/mdx.tsx](https://github.com/nousernameavailable1/magic-portfolio/blob/main/src/components/mdx.tsx). For example, the renderer maps `h2` to `createHeading("h2")` and exposes `Table` by name. For a new component, import it into that file and add it to `components`. Then use its registered name in trusted MDX.
 
-<CodeBlock
-    marginBottom="16" marginTop="8"
-    highlight="2"
-    codes={[
-      {
-        code:
-`const components = {
-    // Add new components
-    p: createParagraph as any,
-    h1: createHeading("h1") as any,
-    ...
-    Media,
-    SmartLink,
-};`,
-        language: "tsx",
-        label: "src/product/mdx.tsx"
-      }
-    ]}
-/>
+The [maintainer guide](https://github.com/nousernameavailable1/magic-portfolio/blob/main/docs/content.md#components) covers registration and publishing checks.
