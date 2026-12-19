@@ -30,7 +30,7 @@
     "transliteration": "^2.3.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
+    "@biomejs/biome": "^2.6.11",
     "@types/node": "^20.17.30",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
